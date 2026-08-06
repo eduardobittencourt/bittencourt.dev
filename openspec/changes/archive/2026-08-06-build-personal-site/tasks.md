@@ -100,7 +100,7 @@
 ## 12. Publicação
 
 - [x] 12.1 Substituir o `README.md` de boilerplate pela documentação deste projeto
-- [ ] 12.2 Conferir com `git log` o histórico do remoto `eduardobittencourt/bittencourt.dev` antes de sobrescrever
-- [ ] 12.3 Adicionar o remote e executar `git push --force` — sem deletar o repositório nem o projeto Vercel, porque o domínio carrega o e-mail em produção
-- [ ] 12.4 Confirmar na Vercel que o projeto reconstruiu e que `bittencourt.dev` continua servindo
-- [ ] 12.5 Confirmar que `eduardo@bittencourt.dev` continua recebendo depois do deploy
+- [x] 12.2 Conferir com `git log` o histórico do remoto `eduardobittencourt/bittencourt.dev` antes de sobrescrever
+- [x] 12.3 Adicionar o remote e executar `git push --force` — sem deletar o repositório nem o projeto Vercel, porque o domínio carrega o e-mail em produção
+- [x] 12.4 Confirmar na Vercel que o projeto reconstruiu e que `bittencourt.dev` continua servindo
+- [ ] 12.5 Confirmar que `eduardo@bittencourt.dev` continua recebendo depois do deploy — MX do iCloud intactos após o deploy; falta o teste de ponta a ponta (mandar um e-mail)
