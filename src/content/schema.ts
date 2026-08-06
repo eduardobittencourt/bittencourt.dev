@@ -53,6 +53,32 @@ export const outcome = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("absent"), reason: localized }),
 ]);
 
+const dimensions = z.object({
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+});
+
+/**
+ * A legenda não é acessório: ela é o que amarra a imagem à prova que o case já
+ * declara. Nem toda prova fotografa — "velocidade sob pressão" é propriedade
+ * temporal, e quem informa o tempo é o texto ao lado. Por isso ela é
+ * obrigatória, e por isso é distinta do texto alternativo: o alternativo
+ * descreve para quem não vê, a legenda faz o argumento.
+ *
+ * As dimensões são declaradas para que o espaço seja reservado antes de a
+ * imagem chegar. Elas diferem por faixa porque cada faixa é uma região
+ * diferente do original, e não o mesmo enquadramento em outro tamanho.
+ */
+export const evidence = z.object({
+  file: z.string().regex(/^[a-z0-9-]+$/, "o nome vira caminho de arquivo"),
+  alt: localized,
+  caption: localized,
+  larga: dimensions,
+  estreita: dimensions,
+});
+
+export type Evidence = z.infer<typeof evidence>;
+
 export const workCase = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/, "o identificador vira URL"),
   title: localized,
@@ -66,6 +92,14 @@ export const workCase = z.object({
   proof: localized,
   stack: z.array(z.string().min(1)).min(1),
   links: z.array(link).default([]),
+  /**
+   * O teto de duas é decisão editorial virada em impossibilidade de escrever:
+   * com três, a página de case vira galeria e o texto — que é o que fecha
+   * contrato — passa a disputar atenção com o material de apoio. A ausência é o
+   * padrão porque um case precisa continuar válido sem imagem; o contrário
+   * pressionaria a inventar evidência onde não há.
+   */
+  evidence: z.array(evidence).max(2).default([]),
 });
 
 export type WorkCase = z.infer<typeof workCase>;

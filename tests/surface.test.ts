@@ -96,9 +96,24 @@ describe("a moldura está em toda página", () => {
   it.each(sample)("%s ancora a moldura fora da transição", async (route) => {
     const source = await load(route);
     expect(source).toContain("frame-top");
-    expect(source).toContain("frame-side");
     expect(source).toContain("frame-bottom");
   });
+
+  /**
+   * A coluna lateral deixou de ser moldura: quem a ocupa depende da rota. O
+   * retrato é a lente sobre a pessoa e ancora nas duas lentes; a página de um
+   * case não está falando da pessoa, e ali a lateral é a evidência — ou nada.
+   */
+  it.each(["/", "/carreira"])("%s ancora o retrato na lateral", async (route) => {
+    expect(await load(route)).toContain("frame-side");
+  });
+
+  it.each(caseIds.map((id) => `/trabalho/${id}`))(
+    "%s não traz o retrato na lateral",
+    async (route) => {
+      expect(await load(route)).not.toContain("frame-side");
+    },
+  );
 });
 
 describe("o retrato de destaque não chega ao mobile", () => {

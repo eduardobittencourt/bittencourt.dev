@@ -1,9 +1,9 @@
 import { cases } from "./cases";
 import { roles } from "./roles";
-import type { Localized, Period, Role, WorkCase } from "./schema";
+import type { Evidence, Localized, Period, Role, WorkCase } from "./schema";
 import { siteContent } from "./site";
 
-export type { Localized, Period, Role, WorkCase };
+export type { Evidence, Localized, Period, Role, WorkCase };
 export { siteContent, roles, cases };
 
 export const locales = ["pt"] as const;
@@ -61,8 +61,37 @@ export const casesByDate: WorkCase[] = [...cases].sort(byMostRecent);
 
 export const caseIds = casesByDate.map((item) => item.id);
 
+/**
+ * O case em destaque é o `project-rs`: é o mais forte narrativamente e o único
+ * que carrega resultado e encerramento na mesma frase.
+ */
+export const featuredCaseId = "project-rs";
+
+/**
+ * A ordem em que a lente `Trabalho` apresenta os cases — o destaque abre, os
+ * demais seguem do mais recente ao mais antigo. Vive aqui porque a navegação
+ * entre cases precisa da mesma ordem: se cada superfície derivasse a sua, o
+ * "próximo" do rodapé apontaria para outro lugar que a lista.
+ */
+export const casesInLensOrder: WorkCase[] = [
+  ...casesByDate.filter((item) => item.id === featuredCaseId),
+  ...casesByDate.filter((item) => item.id !== featuredCaseId),
+];
+
 export function findCase(id: string): WorkCase | undefined {
   return cases.find((item) => item.id === id);
+}
+
+/** Vizinhos na ordem da lente. Ausentes nas pontas, e é assim que ficam. */
+export function caseNeighbours(id: string): {
+  previous?: WorkCase;
+  next?: WorkCase;
+} {
+  const index = casesInLensOrder.findIndex((item) => item.id === id);
+  return {
+    previous: casesInLensOrder[index - 1],
+    next: casesInLensOrder[index + 1],
+  };
 }
 
 export const currentRole: Role = rolesByDate[0];

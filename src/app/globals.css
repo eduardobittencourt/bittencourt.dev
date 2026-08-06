@@ -79,6 +79,38 @@ body {
 }
 
 /* ============================================================
+   GRADE DE DUAS COLUNAS
+   Declarada uma vez e consumida pelas três páginas. A grade saiu
+   da moldura porque quem ocupa a lateral depende da rota: as
+   lentes põem o retrato, a página de case põe a evidência. Se
+   cada rota declarasse a sua, a medida de leitura divergiria
+   entre elas sem ninguém perceber.
+   ============================================================ */
+.duas-colunas {
+  display: grid;
+  gap: 2.5rem;
+}
+
+@media (min-width: 1024px) {
+  .duas-colunas {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    align-items: start;
+    column-gap: 3.5rem;
+    /* o empacotamento denso leva a evidência ao topo da lateral sem
+       alterar a ordem do DOM — logo, sem alterar leitura nem tabulação */
+    grid-auto-flow: row dense;
+  }
+
+  .duas-colunas > * {
+    grid-column: 1;
+  }
+
+  .duas-colunas > .lateral {
+    grid-column: 2;
+  }
+}
+
+/* ============================================================
    RETRATO DE DESTAQUE
    Declarado como fundo dentro da media query: abaixo de 640px o
    navegador não busca o arquivo. `display: none` em um <img> não

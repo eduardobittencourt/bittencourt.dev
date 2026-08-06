@@ -37,6 +37,35 @@ export const cases = z.array(workCase).parse([
         href: "https://github.com/eduardobittencourt/project-rs",
       },
     ],
+    /**
+     * A prova deste case é velocidade, e velocidade não fotografa. As imagens
+     * mostram que a coisa existiu e era inteira; quem informa em quanto tempo
+     * são as legendas.
+     */
+    evidence: [
+      {
+        file: "rs-topo",
+        alt: {
+          pt: "Topo do site: fotografia aérea da água barrenta da enchente sobre o título, em serifa, Reconstruindo o Rio Grande do Sul",
+        },
+        caption: {
+          pt: "A enchente foi em maio de 2024. Isto entrou no ar no mesmo mês, do primeiro commit ao deploy.",
+        },
+        larga: { width: 1200, height: 525 },
+        estreita: { width: 820, height: 887 },
+      },
+      {
+        file: "rs-formulario",
+        alt: {
+          pt: "Formulário de doação com campos de nome, e-mail e anexo de comprovante, e um botão para adicionar comprovante extra",
+        },
+        caption: {
+          pt: "O mecanismo inteiro em uma tela: doar, anexar o comprovante, receber o curso. A caixa de quem foi atingido pela enchente libera o acesso sem doar.",
+        },
+        larga: { width: 1200, height: 864 },
+        estreita: { width: 1000, height: 1889 },
+      },
+    ],
   },
   {
     id: "smarters",
@@ -73,6 +102,35 @@ export const cases = z.array(workCase).parse([
       "Tailwind CSS",
     ],
     links: [{ label: "Ver o site", href: "https://smarters.ai/pt" }],
+    /**
+     * As duas imagens são uma sequência, não duas decorações: o mesmo documento
+     * no painel e no ar. A do painel é cinza — o que também a torna a menos
+     * agressiva das duas contra uma página monocromática.
+     */
+    evidence: [
+      {
+        file: "smarters-painel",
+        alt: {
+          pt: "Painel do CMS com o documento de um case publicado, contador de cem versões, data da última modificação e prévia ao vivo da página",
+        },
+        caption: {
+          pt: "O painel onde o time de marketing publica sozinho. Cem revisões em um documento criado em julho de 2026, nenhuma delas exigindo deploy. Capturado em agosto de 2026.",
+        },
+        larga: { width: 1000, height: 1063 },
+        estreita: { width: 1000, height: 1322 },
+      },
+      {
+        file: "smarters-publico",
+        alt: {
+          pt: "A página do case no ar, com a marca do cliente sobre fotografia de produto",
+        },
+        caption: {
+          pt: "A mesma página, no ar. Entre uma imagem e outra não há etapa de desenvolvimento.",
+        },
+        larga: { width: 1200, height: 683 },
+        estreita: { width: 1000, height: 1110 },
+      },
+    ],
   },
   {
     id: "lilele",

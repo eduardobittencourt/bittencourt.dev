@@ -40,16 +40,7 @@ export function SiteFrame({ children }: { children: ReactNode }) {
         <LensSwitch />
       </header>
 
-      <main className="grid flex-1 gap-10 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:items-start lg:gap-14">
-        <div className="min-w-0">{children}</div>
-
-        <aside
-          role="img"
-          aria-label={t(siteContent.portraitAlt)}
-          style={{ viewTransitionName: "frame-side" }}
-          className="portrait w-full"
-        />
-      </main>
+      <main className="min-w-0 flex-1">{children}</main>
 
       <footer
         style={{ viewTransitionName: "frame-bottom" }}

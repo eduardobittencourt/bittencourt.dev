@@ -32,9 +32,13 @@ o problema, a restrição que moldou a solução, o que foi entregue, o resultad
 e a lista de tecnologias. Campos de resultado ainda desconhecidos MUST ser declarados como ausentes de
 forma explícita, e não preenchidos com texto vago.
 
+Um case MAY declarar evidência visual, com no máximo dois registros. A ausência de evidência SHALL ser
+o padrão do esquema, e MUST NOT exigir declaração adicional nem produzir falha de build.
+
 O que separa um case que fecha contrato de uma lista de tecnologias é exatamente problema, restrição e
 resultado. Deixar esses campos opcionais faria com que o primeiro case escrito com pressa definisse o
-padrão de todos os outros.
+padrão de todos os outros. A evidência segue a lógica inversa: ela é apoio, e um case precisa continuar
+válido sem ela — caso contrário o esquema pressiona a inventar imagem onde não há.
 
 #### Scenario: Case sem restrição ou sem problema
 
@@ -46,6 +50,17 @@ padrão de todos os outros.
 - **WHEN** um case declara resultado como ausente
 - **THEN** a superfície pública omite a seção de resultado
 - **AND** não exibe texto de espaço reservado
+
+#### Scenario: Case sem evidência declarada
+
+- **WHEN** um case é declarado sem o campo de evidência
+- **THEN** o build é bem-sucedido
+- **AND** o case é tratado como tendo zero evidências
+
+#### Scenario: Evidência acima do teto
+
+- **WHEN** um case declara mais de duas evidências
+- **THEN** o build falha
 
 ### Requirement: Períodos são declarados por datas e a vigência é derivada
 
@@ -71,6 +86,9 @@ de ser verdade.
 Todo campo de texto voltado ao visitante MUST ser declarado em uma estrutura indexada por idioma. Neste
 lote apenas o português SHALL estar preenchido, e a ausência do inglês MUST NOT quebrar o build.
 
+Legenda e texto alternativo de evidência são texto voltado ao visitante e MUST seguir a mesma forma.
+O caminho do arquivo de imagem MUST NOT ser localizável: a imagem é a mesma nos dois idiomas.
+
 Acrescentar o segundo idioma depois deve ser preencher valores, nunca mudar a forma do dado nem
 reescrever componentes.
 
@@ -85,12 +103,47 @@ reescrever componentes.
 - **WHEN** um campo de texto voltado ao visitante não tem português preenchido
 - **THEN** o build falha
 
+#### Scenario: Legenda sem português
+
+- **WHEN** uma evidência declara legenda sem o português preenchido
+- **THEN** o build falha
+
 ### Requirement: Uma informação é escrita uma vez
 
 Cada fato — nome de empresa, período, título de case, endereço de contato — MUST ter uma única origem
 no conteúdo e SHALL ser consumido por todas as superfícies que precisam dele.
 
+Isso alcança também os textos que acompanham a evidência: legenda e texto alternativo MUST viver no
+conteúdo, e MUST NOT ser escritos em componente ou página.
+
 #### Scenario: Mesmo fato em duas superfícies
 
 - **WHEN** o mesmo cargo aparece na lente `Carreira` e em um case
 - **THEN** ambos leem o mesmo registro de origem
+
+#### Scenario: Texto de evidência em componente
+
+- **WHEN** a suíte de testes é executada
+- **THEN** nenhum componente contém legenda ou texto alternativo de evidência escrito literalmente
+
+### Requirement: Toda evidência referenciada aponta para arquivo que existe
+
+Todo arquivo referenciado por uma evidência MUST existir entre os ativos servidos, em todas as faixas de
+largura que o site declara, e isso SHALL ser verificado automaticamente.
+
+Um caminho digitado errado não quebra o build, não aparece em log e não muda nada na máquina de quem
+escreveu — ele apenas serve uma imagem quebrada a quem visita, exatamente no lugar onde o case afirma
+que a coisa foi bem-feita.
+
+#### Scenario: Referência sem arquivo correspondente
+
+- **WHEN** uma evidência referencia arquivo que não existe entre os ativos servidos
+- **AND** a suíte de testes é executada
+- **THEN** o teste falha
+- **AND** a mensagem nomeia o case, a evidência e o caminho esperado
+
+#### Scenario: Faixa de largura sem derivado
+
+- **WHEN** uma evidência tem derivado para uma faixa de largura e não para outra
+- **AND** a suíte de testes é executada
+- **THEN** o teste falha
