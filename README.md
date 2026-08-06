@@ -28,13 +28,40 @@ propriedade da arquitetura, e não disciplina manual.
 
 ## Rodando
 
-Requer Node 20+ e pnpm.
+Requer Node 24+ (exigência do Portless), pnpm e uma devbox com o proxy Portless
+já configurado em modo LAN.
 
 ```bash
 pnpm install
-cp .env.example .env.local   # e preencha NEXT_PUBLIC_SITE_URL
+cp .env.example .env.local
 pnpm dev
 ```
+
+Abra https://bittencourt.local.
+
+O endereço não é conveniência: `NEXT_PUBLIC_SITE_URL` alimenta o `metadataBase` e
+decide a indexação, então desenvolver numa porta e documentar outro domínio
+deixaria as duas coisas verificadas contra uma origem que a sessão local não usa.
+Com a rota nomeada, o que o servidor gera coincide com o que o navegador abriu — e
+o site abre de um celular real da LAN, que é onde o retrato some e a coluna de
+evidência se reorganiza.
+
+O projeto registra apenas a rota `bittencourt`; ele não inicia, para nem
+reconfigura o proxy compartilhado, que é infraestrutura da devbox e serve outros
+projetos. Para o acesso por outros dispositivos, a rede precisa resolver mDNS e
+cada aparelho precisa confiar na autoridade certificadora do Portless — as duas
+coisas são configuração de máquina e de rede, não deste repositório.
+`portless doctor` é o diagnóstico.
+
+Para rodar sem o proxy:
+
+```bash
+pnpm dev:direct
+```
+
+O Next.js sobe na porta que ele mesmo informa. É escape de diagnóstico, não o
+fluxo padrão: se precisar de URLs absolutas coerentes com esse endereço, ajuste
+`NEXT_PUBLIC_SITE_URL` no `.env.local` enquanto durar a sessão.
 
 ## Variáveis de ambiente
 

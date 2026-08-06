@@ -32,6 +32,9 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# o exemplo é versionado de propósito: ele é o contrato do ambiente local, e a
+# suíte lê dele. Segredo real nunca entra aqui.
+!.env.example
 
 # vercel
 .vercel
