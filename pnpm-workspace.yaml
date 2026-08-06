@@ -1,4 +1,12 @@
+# Não é um monorepo: o pacote é a raiz. A declaração existe porque o pnpm
+# recusa o arquivo sem ela, e o arquivo precisa existir para carregar
+# `allowBuilds`.
+packages:
+  - .
+
+# Scripts de instalação recusados por padrão. Nenhuma destas dependências
+# precisa compilar: todas trazem binário pronto para a plataforma.
 allowBuilds:
-  esbuild: set this to true or false
+  esbuild: false
   sharp: false
   unrs-resolver: false
