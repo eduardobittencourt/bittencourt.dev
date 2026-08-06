@@ -1,36 +1,109 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# bittencourt.dev
 
-## Getting Started
+Site pessoal de Eduardo Bittencourt. Uma moldura fixa — identidade, lentes e
+contato — em que só o miolo troca.
 
-First, run the development server:
+**Produção:** https://bittencourt.dev
+
+## A ideia
+
+O site atende dois leitores com pressas diferentes: cliente que pode contratar
+um freela e recrutador que pode chamar para entrevista. Em vez de disputarem a
+mesma ordem de página, cada um tem uma lente, e nenhuma esconde a outra:
+
+| Rota | Lente |
+| --- | --- |
+| `/` | Trabalho — os projetos entregues sozinho |
+| `/carreira` | Carreira — a trajetória completa |
+| `/trabalho/[case]` | Um case, com endereço próprio para mandar a alguém |
+
+As lentes são rotas, não estado de componente: link direto funciona, botão
+voltar funciona, e busca indexa as duas. A moldura vive no `layout.tsx` e não
+remonta na navegação — o que faz a permanência exigida pelo desenho ser uma
+propriedade da arquitetura, e não disciplina manual.
+
+## Rodando
+
+Requer Node 20+ e pnpm.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
+cp .env.example .env.local   # e preencha NEXT_PUBLIC_SITE_URL
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Variáveis de ambiente
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variável | Obrigatória | Descrição |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | sim | URL absoluta do site. Define o `metadataBase` e decide indexação. |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Nenhuma variável tem valor padrão — um esquecimento quebra o build em vez de
+cair em localhost em silêncio. O esquema vive em `src/lib/env.ts`.
 
-## Learn More
+Só o domínio de produção é indexável. Qualquer outro valor faz o `robots.txt`
+bloquear todos os robôs, para que prévias não concorram com o site real por
+conteúdo duplicado.
 
-To learn more about Next.js, take a look at the following resources:
+## Conteúdo
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Cargos e cases vivem em `src/content/` como dado tipado, validado por zod no
+build. Nenhum texto de conteúdo é escrito em componente, e há teste que falha se
+isso acontecer.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Campos de texto têm a forma `{ pt, en? }`. Só o português está preenchido; o
+inglês entra depois preenchendo valores, sem mudar a forma do dado nem tocar em
+componente.
 
-## Deploy on Vercel
+Períodos são declarados por data de início e fim opcional — "em andamento" é
+derivado da ausência do fim, nunca escrito à mão, porque um "hoje" escrito
+continua correto na tela por meses depois de deixar de ser verdade.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Retrato
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Os recortes em `public/` são gerados do original versionado:
+
+```bash
+pnpm portraits
+```
+
+O retrato de destaque é servido como fundo de CSS declarado dentro de
+`@media (min-width: 640px)` — abaixo disso o navegador nem chega a buscar o
+arquivo. `display: none` em um `<img>` não teria esse efeito: a requisição
+aconteceria do mesmo jeito, em rede móvel, para nunca aparecer.
+
+## Testes
+
+```bash
+pnpm build && pnpm test
+```
+
+A suíte precisa do build: ela sobe o servidor de produção e lê o HTML servido,
+porque é a única forma de verificar o que chega ao navegador. Parte dela roda em
+Chromium de verdade, medindo o layout depois da folha de estilo.
+
+Os testes não verificam lógica — verificam que a identidade não vazou:
+
+| Guarda | Sintoma que ela previne |
+| --- | --- |
+| Nenhuma cor literal em componente | duas superfícies deixam de casar, e ninguém percebe |
+| Nenhum tamanho fora da escala | a hierarquia se dissolve com o tempo |
+| Nenhuma duração ou curva fora dos tokens | o conjunto lê como feito por várias pessoas |
+| Contraste AA sobre os tokens | texto ilegível numa combinação pouco usada |
+| `OG_COLORS` igual aos tokens | link compartilhado com a identidade antiga |
+| Nenhum texto de conteúdo em componente | o mesmo fato diverge entre duas páginas |
+| Retrato grande ausente no mobile | bytes gastos em rede móvel para nada |
+| Sem rolagem horizontal de 320 a 2560px | quebra que só aparece no aparelho de outra pessoa |
+
+Todos compartilham a mesma característica: o sintoma não aparece em nenhuma tela
+durante o desenvolvimento.
+
+## Movimento
+
+Uma curva e três degraus de duração, declarados como tokens. A troca de lente é
+um atravessamento; a entrada em um case é um morph do mesmo elemento. A moldura
+é ancorada e não participa de transição alguma.
+
+Sem biblioteca de animação: `<ViewTransition>` do React e CSS. Sem suporte do
+navegador, o site funciona e apenas não anima; sob `prefers-reduced-motion`, a
+navegação continua instantânea e completa.
