@@ -32,6 +32,14 @@ type Recorte = {
   box?: { left: number; top: number; width: number; height: number };
   /** largura de saída; a altura sai da proporção do recorte */
   largura: number;
+  /**
+   * Qualidade do JPEG, quando a padrão não cabe no teto. Existe só para o
+   * fallback: o AVIF é o arquivo que a maioria recebe, e reduzir a qualidade
+   * dele custaria legibilidade a quase todo mundo para poupar bytes de quase
+   * ninguém. Reduzir aqui é a segunda saída, depois de apertar o recorte e
+   * antes de reduzir a largura — que é o que apaga os rótulos.
+   */
+  qualidadeJpeg?: number;
 };
 
 type Evidencia = {
@@ -93,6 +101,41 @@ const evidencias: Evidencia[] = [
     larga: { origem: "smarters-publico-larga", largura: 1200 },
     estreita: { origem: "smarters-publico-estreita", largura: 1000 },
   },
+  /**
+   * O ColorShelf é a primeira interface aqui densa o bastante para que recortar
+   * a captura desktop não resolva a faixa estreita: qualquer região que ainda
+   * afirme alguma coisa cobre mais de 500 CSS px do aplicativo, e espremida na
+   * coluna de 360px o rótulo dentro dela vira borrão. As duas faixas estreitas
+   * vêm, então, da renderização móvel do próprio produto — que é a regra desta
+   * lista, e não a exceção.
+   *
+   * As larguras móveis não mostram a mesma coisa que as desktop, e é esse o
+   * ponto: em 390px a coleção empilha os estojos em largura cheia, e a
+   * organização troca a grade inteira por linhas, colunas e vagas em número,
+   * mais a primeira linha de células em tamanho grande.
+   *
+   * Todos os originais foram capturados em densidade 2.
+   */
+  {
+    nome: "colorshelf-colecao",
+    larga: { origem: "colorshelf-colecao-larga", largura: 1200 },
+    estreita: { origem: "colorshelf-colecao-estreita", largura: 820 },
+  },
+  {
+    nome: "colorshelf-grade",
+    larga: {
+      origem: "colorshelf-grade-larga",
+      // seis das nove linhas capturadas. A grade inteira estoura o teto, e
+      // aqui cortar linha é barato: o que a legenda afirma é que cada célula
+      // carrega um índice, e isso a sexta linha já provou seis vezes.
+      box: { left: 0, top: 0, width: 1730, height: 1471 },
+      largura: 1200,
+      // 42 células com borda arredondada e texto por cima: o JPEG gasta o teto
+      // inteiro nas bordas, e o AVIF entrega o mesmo quadro por dois terços
+      qualidadeJpeg: 54,
+    },
+    estreita: { origem: "colorshelf-grade-estreita", largura: 820 },
+  },
 ];
 
 async function derivar(nome: string, faixa: string, recorte: Recorte) {
@@ -126,7 +169,11 @@ async function derivar(nome: string, faixa: string, recorte: Recorte) {
         pipeline.avif({ quality: 68 })
       : // o JPEG é a rede de segurança de um navegador sem AVIF, não o arquivo
         // que a maioria recebe; qualidade alta aqui gasta o teto à toa
-        pipeline.jpeg({ quality: 74, progressive: true, mozjpeg: true })
+        pipeline.jpeg({
+          quality: recorte.qualidadeJpeg ?? 74,
+          progressive: true,
+          mozjpeg: true,
+        })
     ).toFile(arquivo);
 
     const kb = size / 1024;

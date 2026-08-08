@@ -210,5 +210,35 @@ export const cases = z.array(workCase).parse([
       "Tailwind CSS",
     ],
     links: [{ label: "Ver o site", href: "https://colorshelf.app" }],
+    /**
+     * As duas são uma sequência e atravessam a prova: a primeira é a porta de
+     * entrada, a segunda termina no que o produto cobra. A cobrança não
+     * fotografa a partir do modo convidado — o convidado só alcança o portão —
+     * então quem a declara é a legenda da segunda.
+     */
+    evidence: [
+      {
+        file: "colorshelf-colecao",
+        alt: {
+          pt: "Tela de coleção do ColorShelf: o catálogo de estojos Ohuhu, cada um com um controle para marcar como possuído e um selo quando suas cores já estão cobertas por outro estojo",
+        },
+        caption: {
+          pt: "O catálogo da Ohuhu inteiro modelado: estojos que se sobrepõem contam a mesma cor uma vez só. Esta é a porta de entrada — sem conta e sem cadastro.",
+        },
+        larga: { width: 1200, height: 998 },
+        estreita: { width: 820, height: 1156 },
+      },
+      {
+        file: "colorshelf-grade",
+        alt: {
+          pt: "Grade gerada de 27 linhas por 12 colunas, com cada célula trazendo o código do marcador, seu índice de linha e coluna, e o nome da cor",
+        },
+        caption: {
+          pt: "A mesma coleção virada em endereço físico: cada marcador ganha um índice para ser achado na mesa, não na tela. A folha impressa que sai daqui é do plano pago, e é onde o produto cobra.",
+        },
+        larga: { width: 1200, height: 1020 },
+        estreita: { width: 820, height: 862 },
+      },
+    ],
   },
 ]);
