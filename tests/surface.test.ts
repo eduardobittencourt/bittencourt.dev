@@ -2,7 +2,14 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { caseIds, cases, currentRole, siteContent, t } from "../src/content";
+import {
+  caseIds,
+  cases,
+  currentRole,
+  findCase,
+  siteContent,
+  t,
+} from "../src/content";
 import { ORIGIN } from "./setup/server";
 
 const ROOT = path.join(__dirname, "..");
@@ -43,6 +50,17 @@ describe("a lente inicial carrega a credibilidade de carreira", () => {
     expect(found.length, "nenhuma marca anterior aparece em /").toBeGreaterThan(
       0,
     );
+  });
+
+  /**
+   * O nome do produto vive em dois pontos do conteúdo — o título do case e esta
+   * frase. O esperado é lido do case, nunca escrito aqui: assim a divergência
+   * entre os dois quebra a suíte em vez de chegar à tela.
+   */
+  it("nomeia o produto próprio com o nome que o case declara", async () => {
+    const proprio = findCase("colorshelf")!;
+    expect(t(siteContent.credibility)).toContain(t(proprio.title));
+    expect(await load("/")).toContain(t(proprio.title));
   });
 
   it("mostra o resultado do case em destaque sem exigir navegação", async () => {
@@ -147,8 +165,27 @@ describe("rotas de case", () => {
     expect(response.status).toBe(404);
   });
 
+  /**
+   * O formato de case é um formato de encomenda, e o visitante procura por quem
+   * encomendou no mesmo lugar em todos eles. Um case de iniciativa própria que
+   * deixasse esse lugar vazio seria lido, pela vizinhança, como trabalho pago.
+   */
+  it.each(caseIds)(
+    "/trabalho/%s declara a origem do trabalho antes do período",
+    async (id) => {
+      const item = findCase(id)!;
+      const page = await load(`/trabalho/${id}`);
+
+      const origem = page.indexOf(t(item.client));
+      expect(origem, `origem do trabalho ausente em ${id}`).toBeGreaterThan(-1);
+      expect(origem).toBeLessThan(page.indexOf("Período"));
+    },
+  );
+
   it("case sem resultado omite a seção de resultado", async () => {
-    expect(await load("/trabalho/lilele")).not.toContain("O resultado");
+    const ausente = cases.find((item) => item.outcome.kind === "absent")!;
+    expect(ausente, "nenhum case declara resultado ausente").toBeDefined();
+    expect(await load(`/trabalho/${ausente.id}`)).not.toContain("O resultado");
   });
 
   it("case com resultado apresenta a seção", async () => {

@@ -78,9 +78,12 @@ export default async function CasePage({
               </div>
               <div className="flex gap-2">
                 <dt className="text-quiet">Execução</dt>
-                <dd>
-                  {item.solo ? "Sozinho, do briefing ao deploy" : "Em time"}
-                </dd>
+                {/*
+                  "do briefing ao deploy" pressupõe quem encomendou. Um case de
+                  produto próprio não teve briefing, e a linha afirmaria em
+                  silêncio o contrário do que o case diz logo acima.
+                */}
+                <dd>{item.solo ? "Sozinho, de ponta a ponta" : "Em time"}</dd>
               </div>
               <div className="flex gap-2">
                 <dt className="text-quiet">Prova</dt>

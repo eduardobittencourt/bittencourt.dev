@@ -55,7 +55,7 @@ describe("fonte única", () => {
 });
 
 describe("esquema", () => {
-  it.each(["problem", "constraint", "delivery", "proof", "outcome"])(
+  it.each(["client", "problem", "constraint", "delivery", "proof", "outcome"])(
     "rejeita case sem %s",
     (field) => {
       const incompleto: Record<string, unknown> = { ...cases[0] };
@@ -129,7 +129,12 @@ describe("resultado ausente", () => {
 });
 
 describe("cases publicados", () => {
-  it("são exatamente três, com os identificadores esperados", () => {
-    expect([...caseIds].sort()).toEqual(["lilele", "project-rs", "smarters"]);
+  it("são exatamente quatro, com os identificadores esperados", () => {
+    expect([...caseIds].sort()).toEqual([
+      "colorshelf",
+      "lilele",
+      "project-rs",
+      "smarters",
+    ]);
   });
 });

@@ -2,8 +2,14 @@ import { z } from "zod";
 import { workCase } from "./schema";
 
 /**
- * Três cases que provam três coisas diferentes — urgência, robustez e cuidado.
- * A curadoria em três é decisão editorial: a lista respira nesse tamanho.
+ * Quatro cases que provam quatro coisas diferentes — urgência, robustez,
+ * cuidado e escopo. O critério não é o tamanho da lista, é a distinção: um case
+ * entra quando prova algo que nenhum dos outros prova, e não entra quando é
+ * mais uma amostra de uma prova já feita.
+ *
+ * O quarto veio de fora do trabalho por encomenda justamente por isso — carregar
+ * um produto inteiro, com conta e cobrança, não se demonstra com projeto de
+ * cliente.
  */
 export const cases = z.array(workCase).parse([
   {
@@ -158,5 +164,51 @@ export const cases = z.array(workCase).parse([
     },
     stack: ["Next.js", "TypeScript", "Tailwind CSS", "Zod", "Vitest"],
     links: [{ label: "Ver o site", href: "https://lilele.studio" }],
+  },
+  {
+    id: "colorshelf",
+    title: { pt: "colorshelf.app" },
+    /**
+     * Único case sem quem encomendasse. O campo que nos outros nomeia o cliente
+     * precisa dizer isso: lido na mesma moldura dos vizinhos, o silêncio aqui
+     * afirmaria que alguém pagou por isto.
+     */
+    client: {
+      pt: "Produto próprio, para artistas que desenham com marcadores Ohuhu",
+    },
+    period: { start: "2026-06" },
+    solo: true,
+    problem: {
+      pt: "Quem desenha com marcador tem centenas de canetas e nenhum jeito de achar a certa. O código impresso no corpo não diz nada sobre a cor, o estojo vem na ordem em que a fábrica montou, e escolher a paleta vira tentativa e erro em cima do papel — onde o erro não tem desfazer.",
+    },
+    constraint: {
+      pt: "Produto próprio não tem cliente para decidir escopo nem alguém a quem passar a camada chata. Conta, cobrança, direitos sobre dado pessoal, três idiomas: tudo isso precisava existir, continuar funcionando com uma pessoa só, e nunca virar o assunto do produto.",
+    },
+    delivery: {
+      pt: "Um aplicativo que modela os estojos da Ohuhu, monta a coleção de quem chega e organiza os marcadores numa grade onde cada um ganha um índice — que sai impresso, porque a hora de achar o marcador é com a mão no estojo, não com o olho na tela. Em cima disso, paletas geradas por teoria de cor. Por baixo, o que ninguém pede em briefing: conta, assinatura cobrada, três idiomas e direitos sobre dado pessoal.",
+    },
+    /**
+     * Nada de contagem: uma quantidade de releases descreve um produto ativo no
+     * mês em que a frase foi escrita e um produto abandonado um ano depois, sem
+     * que nada avise que ela mudou de significado.
+     */
+    outcome: {
+      kind: "known",
+      text: {
+        pt: "Em produção, com assinatura cobrada de verdade. Segue evoluindo em releases publicadas, com changelog aberto a quem quiser conferir.",
+      },
+    },
+    proof: {
+      pt: "Produto inteiro, do acesso à cobrança",
+    },
+    stack: [
+      "Next.js",
+      "TypeScript",
+      "Convex",
+      "Clerk",
+      "Stripe",
+      "Tailwind CSS",
+    ],
+    links: [{ label: "Ver o site", href: "https://colorshelf.app" }],
   },
 ]);

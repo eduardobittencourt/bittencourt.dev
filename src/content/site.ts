@@ -20,9 +20,14 @@ export const siteContent = site.parse({
    * Quem chega em `/` vê trabalho freelance primeiro. Sem este parágrafo, um
    * recrutador sai antes de descobrir que existe uma carreira de onze anos
    * atrás daquilo.
+   *
+   * A frase final nomeia as três esferas — emprego, encomenda e produto
+   * próprio. As lentes cobrem só as duas primeiras, e a terceira não pede rota:
+   * ela pede ser dita uma vez, aqui, onde o visitante decide quem é a pessoa
+   * antes de olhar case algum.
    */
   credibility: {
-    pt: "Onze anos construindo produto. Comecei em agência, atendendo Toyota, Spotify e Netflix; passei por produto na Loft e na Lemon Energia, onde fui Staff Software Engineer; hoje sou Developer Specialist II no Grupo Boticário. Fora do expediente, entrego sites inteiros sozinho — da marca ao deploy.",
+    pt: "Onze anos construindo produto. Comecei em agência, atendendo Toyota, Spotify e Netflix; passei por produto na Loft e na Lemon Energia, onde fui Staff Software Engineer; hoje sou Developer Specialist II no Grupo Boticário. Fora do expediente, entrego sites inteiros sozinho — da marca ao deploy — e mantenho no ar um produto meu, o colorshelf.app, com assinatura.",
   },
 
   careerThesis: {
