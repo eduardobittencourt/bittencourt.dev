@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  path_filters:
+    - "!.agents/**"
+    - "!.claude/**"
+    - "!.codex/**"
+    - "!openspec/**"
+    - "!assets/**"
+    - "!public/evidencia/**"
+    - "!**/*.avif"
+    - "!**/*.jpg"
+    - "!**/*.png"
+    - "!**/*.ico"
+    - "!**/*.woff2"
+    - "!pnpm-lock.yaml"
