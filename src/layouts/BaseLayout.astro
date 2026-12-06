@@ -12,8 +12,8 @@ interface Props {
   title: string;
   description?: string;
   locale: Locale;
-  alternateEnPath: string;
-  alternatePtPath: string;
+  alternateEnPath?: string;
+  alternatePtPath?: string;
   currentSection: "projects" | "about";
   ogType?: "website" | "article";
 }
@@ -32,8 +32,11 @@ const t = UI[locale];
 const pageDescription = description ?? t.siteDescription;
 const htmlLang = locale === "en" ? "en" : "pt-BR";
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
-const enUrl = new URL(alternateEnPath, Astro.site);
-const ptUrl = new URL(alternatePtPath, Astro.site);
+const enUrl = alternateEnPath ? new URL(alternateEnPath, Astro.site) : undefined;
+const ptUrl = alternatePtPath ? new URL(alternatePtPath, Astro.site) : undefined;
+const defaultUrl = enUrl ?? ptUrl;
+const switchEnPath = alternateEnPath ?? homePath("en");
+const switchPtPath = alternatePtPath ?? homePath("pt");
 const fullTitle =
   title === "Eduardo Bittencourt"
     ? "bittencourt.dev — Eduardo Bittencourt"
@@ -49,9 +52,9 @@ const fullTitle =
     <meta name="description" content={pageDescription} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href={canonicalUrl} />
-    <link rel="alternate" hreflang="en" href={enUrl} />
-    <link rel="alternate" hreflang="pt-BR" href={ptUrl} />
-    <link rel="alternate" hreflang="x-default" href={enUrl} />
+    {enUrl && <link rel="alternate" hreflang="en" href={enUrl} />}
+    {ptUrl && <link rel="alternate" hreflang="pt-BR" href={ptUrl} />}
+    {defaultUrl && <link rel="alternate" hreflang="x-default" href={defaultUrl} />}
     <link
       rel="alternate"
       type="application/rss+xml"
@@ -73,7 +76,7 @@ const fullTitle =
     </a>
 
     <header class="site-header container">
-      <nav class="site-nav" aria-label="Primary">
+      <nav class="site-nav" aria-label={t.nav.primaryAria}>
         <a class="site-brand" href={homePath(locale)}>bittencourt.dev</a>
         <div class="site-nav-links">
           <a
@@ -88,7 +91,7 @@ const fullTitle =
           >
             {t.nav.about}
           </a>
-          <span class="lang-switch" aria-label="Language">
+          <span class="lang-switch" aria-label={t.nav.languageAria}>
             {
               locale === "en" ? (
                 <>
@@ -96,13 +99,13 @@ const fullTitle =
                     EN
                   </span>
                   <span aria-hidden="true">/</span>
-                  <a href={alternatePtPath} hreflang="pt-BR">
+                  <a href={switchPtPath} hreflang="pt-BR">
                     PT
                   </a>
                 </>
               ) : (
                 <>
-                  <a href={alternateEnPath} hreflang="en">
+                  <a href={switchEnPath} hreflang="en">
                     EN
                   </a>
                   <span aria-hidden="true">/</span>

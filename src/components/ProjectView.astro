@@ -31,9 +31,9 @@ const sortedUpdates = [...updates].sort(
 
 const otherLocale: Locale = locale === "en" ? "pt" : "en";
 const alternateEnPath =
-  locale === "en" || hasOtherLocale ? projectPath(slug, "en") : homePath("en");
+  locale === "en" || hasOtherLocale ? projectPath(slug, "en") : undefined;
 const alternatePtPath =
-  locale === "pt" || hasOtherLocale ? projectPath(slug, "pt") : homePath("pt");
+  locale === "pt" || hasOtherLocale ? projectPath(slug, "pt") : undefined;
 ---
 
 <BaseLayout
@@ -135,7 +135,7 @@ const alternatePtPath =
       )
     }
 
-    <nav class="guide-footer-nav" aria-label="Guide navigation">
+    <nav class="guide-footer-nav" aria-label={t.project.navAria}>
       <a href={homePath(locale)}>&larr; {t.project.backToProjects}</a>
       {
         hasOtherLocale && (
