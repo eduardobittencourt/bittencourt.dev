@@ -2,10 +2,14 @@ import { defineConfig } from "astro/config";
 import expressiveCode from "astro-expressive-code";
 import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
+import { rehypeInlineCodeWbr } from "./src/lib/rehype-inline-code-wbr.ts";
 
 export default defineConfig({
   site: "https://bittencourt.dev",
   output: "static",
+  markdown: {
+    rehypePlugins: [rehypeInlineCodeWbr],
+  },
   i18n: {
     defaultLocale: "en",
     locales: ["en", "pt"],
