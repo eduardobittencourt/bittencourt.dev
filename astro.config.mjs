@@ -42,9 +42,4 @@ export default defineConfig({
       },
     }),
   ],
-  vite: {
-    server: {
-      allowedHosts: ["bittencourt.local", ".bittencourt.local"],
-    },
-  },
 });

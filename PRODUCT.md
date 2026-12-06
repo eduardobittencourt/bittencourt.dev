@@ -28,7 +28,7 @@ Each project page is a living, multi-layer build guide (electronics, embedded fi
 
 - Authored in Markdown (`.md` by default; `.mdx` only when a post needs a custom component) in `src/content/projects/<slug>/{en,pt}.md`, co-located with shared images and diagrams.
 - Bilingual: English is the default locale (`/`, `/[slug]`, `/about`, `/rss.xml`); Portuguese is localized under `/pt` (`/pt`, `/pt/[slug]`, `/pt/sobre`, `/pt/rss.xml`).
-- Developed locally on the devbox via Portless (`https://bittencourt.local`) and deployed statically to Vercel on `https://bittencourt.dev`.
+- Developed locally on the devbox (`corepack pnpm dev` on LAN port `4321`) and deployed statically to Vercel on `https://bittencourt.dev`.
 
 ## Capabilities and Constraints
 

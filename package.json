@@ -5,8 +5,7 @@
   "type": "module",
   "packageManager": "pnpm@11.18.0",
   "scripts": {
-    "dev": "portless --name bittencourt astro dev",
-    "dev:direct": "astro dev",
+    "dev": "astro dev --host",
     "build": "astro check && astro build",
     "preview": "astro preview",
     "check": "astro check"
@@ -21,7 +20,6 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.4",
-    "portless": "^0.15.5",
     "typescript": "^5.9.0"
   }
 }

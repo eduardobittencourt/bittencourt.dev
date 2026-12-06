@@ -16,8 +16,7 @@ Personal engineering notebook and living build guides by Eduardo Bittencourt.
 
 ```bash
 corepack pnpm install
-corepack pnpm dev        # https://bittencourt.local (via Portless)
-corepack pnpm dev:direct # Astro dev server directly
+corepack pnpm dev        # Astro dev server on LAN (port 4321)
 corepack pnpm build      # astro check && astro build
 ```
 
