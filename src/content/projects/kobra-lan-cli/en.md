@@ -61,23 +61,23 @@ From there, an operator or agent runs five explicit steps. Placing `--json` befo
 
 ```sh title="Full local loop from G-code inspection through reviewed print start"
 # 1. Inspect G-code locally (no network or state writes)
-kobra-lan --json gcode inspect plate_1.gcode --name bench-part.gcode
+./kobra-lan --json gcode inspect plate_1.gcode --name bench-part.gcode
 
 # 2. Query the four onboard filament slots (material, RGB/hex color, availability)
-kobra-lan --json --printer bench slots list
+./kobra-lan --json --printer bench slots list
 
 # 3. Upload exact G-code bytes after checking the inspected SHA-256
-kobra-lan --json --printer bench files upload plate_1.gcode \
+./kobra-lan --json --printer bench files upload plate_1.gcode \
   --name bench-part.gcode --sha256 FILE_SHA256 --execute
 
 # 4. Build a read-only print plan with explicit slot mapping and prep flags
-kobra-lan --json --printer bench print plan plate_1.gcode \
+./kobra-lan --json --printer bench print plan plate_1.gcode \
   --name bench-part.gcode \
   --slot-map 0=1 --slot-map 1=2 \
   --auto-leveling on --vibration-compensation off --flow-calibration off
 
 # 5. Start the stored file using the exact reviewed plan digest
-kobra-lan --json --printer bench print start plate_1.gcode \
+./kobra-lan --json --printer bench print start plate_1.gcode \
   --name bench-part.gcode \
   --slot-map 0=1 --slot-map 1=2 \
   --auto-leveling on --vibration-compensation off --flow-calibration off \
@@ -107,12 +107,12 @@ Once a print starts, tracking progress and checking the physical build plate sta
 
 ```sh title="Watch progress in one terminal while running light, snapshot, and preview in another"
 # Terminal 1: stream progress continuously until completion or timeout
-kobra-lan --printer bench print watch
+./kobra-lan --printer bench print watch
 
 # Terminal 2 (concurrently): switch the chamber LED, capture a frame, and extract the active preview
-kobra-lan --printer bench light on
-kobra-lan --printer bench camera snapshot --output /tmp/bed.jpg --overwrite
-kobra-lan --printer bench files preview --active --output /tmp/plate.png --overwrite
+./kobra-lan --printer bench light on
+./kobra-lan --printer bench camera snapshot --output /tmp/bed.jpg --overwrite
+./kobra-lan --printer bench files preview --active --output /tmp/plate.png --overwrite
 ```
 
 `print watch` tracks an active print continuously across preparation phases (`auto_leveling`, `vibrating`, `flow_calibrating`), filament changes, printing, pause, resume, and stopping. It enforces bounded clock-skew tolerance (`±5 s`), guards against backward phase regressions, streams sanitized progress to `stderr` (`--quiet` suppresses it), and saves local observations under `--state-dir` for offline inspection with `jobs list` and `jobs info`. While listening, it also captures push-only `storage` and `network` (Wi-Fi RSSI) fields passively whenever the firmware emits `print/report` or `buried/report`.
@@ -157,7 +157,7 @@ uv run --no-build python -m unittest discover -s tests
 
 Development and CI dependencies are hash-locked in `uv.lock` and `requirements-runtime.txt`, and `scripts/check_python.py` tests archive installation outside the checkout using `--no-index --require-hashes --only-binary=:all:`. For Linux hosts, the GitHub release workflow builds a `.deb` package with `SHA256SUMS` and publishes assets only after disposable Debian 13 and Ubuntu 24.04 (`amd64`) containers pass install, upgrade, remove, and purge checks.
 
-The latest published `.deb` release (`0.7.0`) predates `light`, `files preview`, firmware `2.0.2.8` qualification, and `--experimental-model`. To use every feature documented on this page before the next packaged release, run `./kobra-lan` directly from a `main` checkout (commit `bb287c7` or later).
+The command examples above use `./kobra-lan` directly from a `main` checkout (commit `bb287c7` or later), because the latest published `.deb` release (`0.7.0`, installed at `/usr/bin/kobra-lan`) predates `light`, `files preview`, firmware `2.0.2.8` qualification, and `--experimental-model`. When using the `0.7.0` package, replace `./kobra-lan` with `kobra-lan` for commands included in `0.7.0`.
 
 ```sh title="Verify and install the published .deb package (0.7.0 baseline)"
 sha256sum --check SHA256SUMS

@@ -61,23 +61,23 @@ A partir do `.gcode` fatiado, um humano ou agente executa cinco etapas explícit
 
 ```sh title="Fluxo completo de inspeção, mapeamento de cores, upload e início revisado"
 # 1. Inspecionar o G-code localmente (sem rede nem escrita de estado)
-kobra-lan --json gcode inspect plate_1.gcode --name bench-part.gcode
+./kobra-lan --json gcode inspect plate_1.gcode --name bench-part.gcode
 
 # 2. Ler os quatro slots carregados na impressora (materiais, cores RGB/hex e disponibilidade)
-kobra-lan --json --printer bench slots list
+./kobra-lan --json --printer bench slots list
 
 # 3. Enviar os bytes originais do arquivo, conferindo o SHA-256 inspecionado
-kobra-lan --json --printer bench files upload plate_1.gcode \
+./kobra-lan --json --printer bench files upload plate_1.gcode \
   --name bench-part.gcode --sha256 FILE_SHA256 --execute
 
 # 4. Montar o plano somente leitura com mapeamento de cores e opções de preparação
-kobra-lan --json --printer bench print plan plate_1.gcode \
+./kobra-lan --json --printer bench print plan plate_1.gcode \
   --name bench-part.gcode \
   --slot-map 0=1 --slot-map 1=2 \
   --auto-leveling on --vibration-compensation off --flow-calibration off
 
 # 5. Iniciar a impressão com o hash exato do plano revisado
-kobra-lan --json --printer bench print start plate_1.gcode \
+./kobra-lan --json --printer bench print start plate_1.gcode \
   --name bench-part.gcode \
   --slot-map 0=1 --slot-map 1=2 \
   --auto-leveling on --vibration-compensation off --flow-calibration off \
@@ -107,12 +107,12 @@ Com a impressão em andamento, o monitoramento e a inspeção visual seguem tota
 
 ```sh title="Acompanhar em um terminal enquanto outro controla a luz, captura foto e extrai o preview"
 # Terminal 1: acompanhar o progresso continuamente até o fim ou timeout
-kobra-lan --printer bench print watch
+./kobra-lan --printer bench print watch
 
 # Terminal 2 (em paralelo): acender o LED da câmara, capturar foto e extrair o preview ativo
-kobra-lan --printer bench light on
-kobra-lan --printer bench camera snapshot --output /tmp/bed.jpg --overwrite
-kobra-lan --printer bench files preview --active --output /tmp/plate.png --overwrite
+./kobra-lan --printer bench light on
+./kobra-lan --printer bench camera snapshot --output /tmp/bed.jpg --overwrite
+./kobra-lan --printer bench files preview --active --output /tmp/plate.png --overwrite
 ```
 
 `print watch` acompanha o trabalho ativo ao longo das fases de preparação (`auto_leveling`, `vibrating`, `flow_calibrating`), troca de filamento, impressão, pausa, retomada e parada. Ele aplica tolerância limitada de desvio de relógio (`±5 s`), impede regressões espúrias de fase, escreve progresso sanitizado no `stderr` (suprimível com `--quiet`) e grava observações locais consultáveis offline via `jobs list` e `jobs info`. Durante a escuta, captura passivamente diagnósticos push-only de armazenamento (`storage`) e sinal Wi-Fi (`network`) quando o firmware os publica em `print/report` ou `buried/report`.
@@ -157,7 +157,7 @@ uv run --no-build python -m unittest discover -s tests
 
 As dependências de desenvolvimento e CI ficam travadas por hash em `uv.lock` e `requirements-runtime.txt`, e o script `scripts/check_python.py` valida a instalação do pacote fora do checkout usando `--no-index --require-hashes --only-binary=:all:`. Para uso em servidor ou estação Linux, o fluxo de release no GitHub constrói um pacote `.deb` acompanhado de `SHA256SUMS` e só publica os artefatos depois de validar instalação, atualização, remoção e limpeza em containers descartáveis de Debian 13 e Ubuntu 24.04 (`amd64`).
 
-O pacote `.deb` publicado mais recente (`0.7.0`) ainda não inclui os recursos adicionados depois dessa release (`light`, `files preview`, qualificação no firmware `2.0.2.8` e `--experimental-model`). Para usar tudo o que está descrito neste guia antes do próximo pacote publicado, rode diretamente de um checkout da branch `main` (a partir do commit `bb287c7`) com `./kobra-lan`.
+Os exemplos acima usam `./kobra-lan` diretamente de um checkout da branch `main` (a partir do commit `bb287c7`), porque o pacote `.deb` publicado mais recente (`0.7.0`, instalado em `/usr/bin/kobra-lan`) ainda não inclui os recursos adicionados depois dessa release (`light`, `files preview`, qualificação no firmware `2.0.2.8` e `--experimental-model`). Ao usar o pacote `0.7.0`, troque `./kobra-lan` por `kobra-lan` nos comandos da base `0.7.0`.
 
 ```sh title="Verificar e instalar o pacote .deb publicado (baseline 0.7.0)"
 sha256sum --check SHA256SUMS
