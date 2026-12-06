@@ -1,6 +1,6 @@
 ---
-title: "CLI LAN direta para a Anycubic Kobra X"
-summary: "Cliente Python sem daemon para controlar a Anycubic Kobra X na rede local, projetado para scripts humanos e agentes de IA fatiarem, mapearem cores, iniciarem impressões revisadas, acompanharem o progresso e inspecionarem a mesa pela câmera."
+title: "Engenharia reversa e CLI LAN para a Anycubic Kobra X"
+summary: "Como mapeei os protocolos locais da Anycubic Kobra X (SSDP, bootstrap AES-128-CBC, MQTT 3.1.1 sobre mTLS e HTTP-FLV) e construí uma CLI Python sem daemon para scripts humanos e agentes de IA fatiarem, mapearem cores, imprimirem e inspecionarem a mesa localmente."
 publishedAt: 2026-10-07
 updatedAt: 2026-12-05
 status: "in-use"
@@ -30,13 +30,19 @@ updates:
     note: "Adicionado o pareamento LAN direto com confiança explícita no fingerprint TLS e o pipeline de pacotes .deb testados em Debian 13 e Ubuntu 24.04."
 ---
 
-Operar uma Anycubic Kobra X sem depender da nuvem costuma exigir a interface gráfica do slicer aberta ou uma ponte rodando em paralelo, como KX-Bridge, Moonraker ou Home Assistant. Eu queria uma CLI local que servisse tanto para scripts no terminal quanto para que agentes de IA conduzissem o ciclo inteiro de impressão na minha rede: fatiar um modelo em modo headless, consultar os filamentos carregados, mapear cores e materiais para os slots certos, subir o G-code sem mexer nos bytes, disparar a impressão com as calibrações adequadas, acompanhar cada fase e conferir a peça pela câmera.
+Operar uma Anycubic Kobra X sem depender da nuvem costuma exigir a interface gráfica do slicer aberta ou uma ponte rodando em paralelo, como KX-Bridge, Moonraker ou Home Assistant. Eu queria uma CLI local que servisse para scripts no terminal e permitisse que agentes de IA conduzissem o ciclo inteiro de impressão na minha rede: fatiar em modo headless, consultar os filamentos carregados, mapear cores e materiais para os slots certos, subir o G-code sem alterar seus bytes, iniciar a impressão com as calibrações adequadas, acompanhar cada fase e inspecionar o resultado pela câmera.
 
-O resultado é o [kobra-lan-cli](https://github.com/eduardobittencourt/kobra-lan-cli), um cliente direto escrito em Python (`>= 3.11`) cuja única dependência de execução é `cryptography>=41`. Ele roda sem daemon, entrega texto legível por padrão e aceita `--json` antes do subcomando para devolver um envelope estruturado versão 1. O fatiamento continua nas mãos do `AnycubicSlicerNext` oficial; a CLI preserva os bytes originais do `.gcode` e assume dali até a impressora.
+Como não existe SDK oficial para o modo LAN da Kobra X, construir o [kobra-lan-cli](https://github.com/eduardobittencourt/kobra-lan-cli) começou pela engenharia reversa do protocolo. Combinei a inspeção estática dos binários Linux do `AnycubicSlicerNext` (`1:2.0.0.6`), referências abertas da comunidade (`stribor/anycubic_kobrax`, `KX-Bridge` e `Nino6689/anycubic-lan`) e sondas somente leitura contra a minha Kobra X física nos firmwares `2.0.2.2` e `2.0.2.8`. O cliente resultante é escrito em Python (`>= 3.11`), depende apenas de `cryptography>=41`, roda sem daemon e oferece texto legível por padrão ou `--json` versão 1 para automação.
 
-## Arquitetura local e os quatro protocolos da Kobra X
+## Como o protocolo LAN foi mapeado
 
-Com o modo LAN ativado no painel da impressora, toda a comunicação acontece diretamente na rede local em quatro portas. Nenhuma requisição sai para a internet durante o uso diário.
+Uma varredura em 17 portas TCP comuns na Kobra X em modo LAN mostrou exatamente três portas abertas (`9883`, `18088` e `18910`), somadas ao multicast `UDP 1900`. Todo o resto recusou conexão.
+
+Para descobrir o que cada porta falava sem chutar comandos destrutivos na impressora, inspecionei três bibliotecas instaladas junto com o `AnycubicSlicerNext` (`1:2.0.0.6`):
+
+- `/usr/lib/libmach_mqtt.so` expõe os structs C++ de controle e telemetria refletidos com Boost.PFR (`mach_mqtt::FDM::Control::*` e `Report::*`). Dali saíram o catálogo exato de ações LAN, os dois únicos campos de URL (`fileUploadurl` e `rtspUrl`) e as grafias próprias do firmware, como `tempature`, `peripherie` e a alternância entre `modelId` e `modeId`.
+- `/usr/lib/libWorkbench.so` embute o bundle web V3 da interface (`lanTopic_v3.js`, `addPrinter_vue.js`, `printerList_vue.js` e `ssdp.js`). Essa leitura revelou a lista completa de tópicos de consulta LAN, o erro `code 19002` tratado como `pinter_limit_reached` (limite de clientes pareados na impressora, incluindo o erro de digitação no bundle) e o fato de o cliente oficial nunca chamar `accountDeleteUrl` ao remover uma impressora.
+- `/usr/lib/libssdplib.so` revelou por que buscas SSDP genéricas não encontravam nada: a impressora ignora `ST: ssdp:all` e responde apenas ao cabeçalho proprietário `ST: ac:3dprinter:fdm`.
 
 ![Arquitetura local ligando operador ou agente de IA, AnycubicSlicerNext em modo headless, kobra-lan CLI e Anycubic Kobra X em quatro protocolos LAN](./lan-architecture.svg)
 
@@ -47,15 +53,24 @@ Com o modo LAN ativado no painel da impressora, toda a comunicação acontece di
 | `TCP 9883` (MQTT/TLS) | Sessão mTLS com pin SHA-256 | Telemetria, inventário de slots, lista e previews de arquivos, controle de luz, início e ciclo de vida de impressão |
 | `TCP 18088` (HTTP-FLV) | Impressora para cliente | Fluxo local de vídeo 1280×720 em `/live/<token>` usado por `camera snapshot` e `camera pipe` |
 
-A descoberta em `printer discover` envia consultas SSDP limitadas no mesmo segmento de rede, confere se tanto o host de `LOCATION` quanto o parâmetro `ip` batem com o remetente UDP, omite URLs brutas e códigos de nuvem (`cn`) e nunca inicia pareamento sozinho. Em VLANs roteadas ou redes com isolamento de clientes, o operador informa o IPv4 da impressora diretamente em `printer pair`.
+## SSDP, bootstrap AES-128-CBC e MQTT 3.1.1 sobre socket TLS
 
-No pareamento inicial, o firmware define um limite que o cliente não consegue alterar: a troca HTTP em `/ctrl` não é autenticada e devolve as credenciais da impressora cifradas em AES-128-CBC com padding PKCS#7. Por isso, o pareamento deve ocorrer em uma rede local confiável. Depois de receber o certificado de cliente, `observe_fingerprint` abre uma conexão TLS na porta `9883` sem enviar `CONNECT`, usuário ou senha, lê o certificado DER da impressora e exige confirmação explícita do SHA-256 no terminal (ou `--trust-sha256` com os 64 dígitos hexadecimais, sem flag `--yes`).
+Com o `ST: ac:3dprinter:fdm` descoberto no `libssdplib.so`, a Kobra X passou a responder em unicast na porta `1900` com `USN: uuid:fdm:<mac>` e um cabeçalho `LOCATION` carregando os metadados na query string (`http://<ip>:18910/info?cn=<codigo>&ctrlType=lan&deviceName=...&ip=<ip>&modelId=20030&...`). A resposta não inclui a versão do firmware e vaza o código de vínculo de nuvem (`cn`). Por isso, `printer discover` exige que tanto o host de `LOCATION` quanto o parâmetro `ip` batam com o remetente UDP, omite `LOCATION` e `cn` da saída, marca `firmware_verified: false` e nunca inicia pareamento sozinho. Em VLANs roteadas ou redes com isolamento de clientes, o operador informa o IPv4 diretamente em `printer pair`.
 
-Só após a confirmação do fingerprint e uma consulta autenticada de status o perfil é publicado atomicamente em `~/.config/kobra-lan/profiles/<nome>/config.json` (arquivos `0600`, diretórios `0700`, rejeitando symlinks). Toda conexão MQTT seguinte confere o pin SHA-256 antes de transmitir usuário e senha e aborta se o certificado mudar.
+O pareamento inicial na porta `18910` segue um esquema em duas etapas fixado pelo firmware. Primeiro, `GET /info` devolve um `token` de pelo menos 32 caracteres e o caminho `ctrlInfoUrl` (`http://<ip>:18910/ctrl`). O cliente parte esse `token` ao meio:
+
+- Os primeiros 16 bytes (`token[:16]`) assinam `POST /ctrl` com dois MD5 encadeados: `inner = md5(token[:16])` e `sign = md5(inner + ts + nonce)`, enviados com `ts` em milissegundos, `nonce` de seis caracteres e `did` (UUID em maiúsculas).
+- Os 16 bytes seguintes (`token[16:32]`) funcionam como chave AES-128-CBC para decifrar `data.info` (em base64) usando o novo `data.token` da resposta como IV de 16 bytes e padding PKCS#7.
+
+O JSON decifrado entrega `deviceId`, `modelId` (ou `modeId`), `username`, `password`, `devicecrt` e `devicepk`. Como a troca HTTP em `/ctrl` não é autenticada e CBC não provê autenticidade, o pareamento só deve acontecer em uma rede local confiável. Na etapa seguinte, `observe_fingerprint` abre uma conexão TLS pura na porta `9883` com o certificado de cliente, sem enviar `CONNECT`, usuário ou senha, lê o certificado DER da impressora e exige confirmação explícita do SHA-256 no terminal (ou `--trust-sha256` com 64 dígitos hexadecimais, sem flag `--yes`). Só depois dessa confirmação e de uma consulta autenticada de status o perfil é publicado atomicamente em `~/.config/kobra-lan/profiles/<nome>/config.json` (arquivos `0600`, diretórios `0700`, rejeitando symlinks).
+
+Na porta `9883`, em vez de depender de `paho-mqtt`, implementei um subconjunto síncrono de MQTT 3.1.1 diretamente sobre `ssl.SSLContext` e `socket` em `kobra_lan/mqtt.py` (montando pacotes `0x10 CONNECT`, `0x82 SUBSCRIBE`, `0x30 PUBLISH` e `0xE0 DISCONNECT`). Isso permite conferir o SHA-256 do certificado DER com `hmac.compare_digest` antes de serializar usuário e senha no `CONNECT`, e garante que nenhuma reconexão ou retry silencioso aconteça em comandos físicos.
+
+Os comandos seguem o tópico `anycubic/anycubicCloud/v1/slicer/printer/<model_id>/<printer_id>/<kind>`, enquanto o cliente assina `anycubic/anycubicCloud/v1/printer/+/<model_id>/<printer_id>/#`. As sondas ao vivo revelaram uma peculiaridade do firmware `2.0.2.2`: ao receber uma consulta com um `msgid`, a impressora responde primeiro com um ACK em `/response` carregando o mesmo `msgid` (`code: 0`), mas publica o `/<kind>/report` em seguida com um `msgid` próprio diferente. Para não aceitar mensagens retidas ou antigas do broker, o método `query` exige primeiro o ACK correlacionado e valida o frescor do timestamp do report antes de devolvê-lo.
 
 ## Fluxo ponta a ponta para humanos e agentes de IA
 
-O fatiamento acontece fora da CLI usando o binário oficial do `AnycubicSlicerNext` sem interface gráfica (`env -u DISPLAY`), apontando para os perfis JSON da Kobra X e gravando overrides pontuais de preenchimento, paredes ou suportes em um arquivo temporário quando necessário. Como o slicer pode encerrar com código `0` sem gerar G-code, a automação valida `result.json` (`return_code: 0` e `sliced_plates` não vazio) e a existência de cada `plate_<N>.gcode`.
+O fatiamento fica fora da CLI usando o binário oficial do `AnycubicSlicerNext` sem interface gráfica (`env -u DISPLAY`), apontando para os perfis JSON da Kobra X e gravando overrides pontuais de preenchimento, paredes ou suportes em um arquivo temporário quando necessário. Como o slicer pode encerrar com código `0` sem gravar G-code, a automação valida `result.json` (`return_code: 0` e `sliced_plates` não vazio) e a presença de cada `plate_<N>.gcode`.
 
 A partir do `.gcode` fatiado, um humano ou agente executa cinco etapas explícitas. Colocando `--json` antes do subcomando, cada resposta sai em um único documento JSON no formato `{"schema_version":1,"ok":true,"result":{...}}`:
 
@@ -84,7 +99,9 @@ A partir do `.gcode` fatiado, um humano ou agente executa cinco etapas explícit
   --plan-sha256 PLAN_SHA256 --execute
 ```
 
-`gcode inspect` lê cada declaração `; paint_info =` e os índices de ferramenta `T<n>` do G-code sem abrir conexão. Do outro lado, `slots list` consulta `multiColorBox/getInfo` na impressora e devolve material, cor RGB e hexadecimal, percentual restante e a flag `available_for_start` de cada slot. O agente cruza os dois JSONs para montar os pares `--slot-map PAINT_INDEX=SLOT`, inclusive quando índices não começam em zero, quando há remapeamento cruzado ou quando duas cores do G-code compartilham o mesmo slot físico.
+`gcode inspect` lê cada declaração `; paint_info =` e os índices de ferramenta `T<n>` do G-code sem abrir conexão. Do outro lado, `slots list` consulta `multiColorBox/getInfo` (onde a caixa integrada de quatro slots da Kobra X aparece com `id: -1` e `ams_index` de `0` a `3`, com status `5` para slot carregado) e devolve material, cor RGB e hexadecimal, percentual restante e `available_for_start`.
+
+O agente cruza esses dois JSONs para montar `--slot-map PAINT_INDEX=SLOT`. No protocolo de `print/start`, `kobra_lan/start.py` envia `url: ""` (sinalizando arquivo já presente no armazenamento interno), o `md5` e o tamanho exato do arquivo, `ams_settings.use_ams: true` com o array `ams_box_mapping` (`paint_index`, `ams_index`, `paint_color`, `ams_color` em RGBA e `material_type`) e `task_settings` contendo os três inteiros de preparação (`auto_leveling`, `vibration_compensation` e `flow_calibration`).
 
 Três regras do desenho evitam que um script ou agente acione hardware por engano ou repita comandos perigosos:
 
@@ -101,9 +118,9 @@ Os códigos de saída seguem um contrato fixo para automação:
 | `3` | `operation_failed` ou `diagnostic_failed` | Falha de rede, I/O, dependência ausente ou verificação de `doctor` com erro operacional |
 | `130` | `interrupted` | Interrupção manual (`SIGINT`) em comandos contínuos ou após publicação |
 
-## Acompanhamento, câmera, luz e previews
+## Câmera HTTP-FLV, LED da câmara, `print watch` e previews
 
-Com a impressão em andamento, o monitoramento e a inspeção visual seguem totalmente locais:
+Com a impressão em andamento, o monitoramento contínuo e a inspeção visual rodam localmente em paralelo:
 
 ```sh title="Acompanhar em um terminal enquanto outro controla a luz, captura foto e extrai o preview"
 # Terminal 1: acompanhar o progresso continuamente até o fim ou timeout
@@ -115,21 +132,30 @@ Com a impressão em andamento, o monitoramento e a inspeção visual seguem tota
 ./kobra-lan --printer bench files preview --active --output /tmp/plate.png --overwrite
 ```
 
-`print watch` acompanha o trabalho ativo ao longo das fases de preparação (`auto_leveling`, `vibrating`, `flow_calibrating`), troca de filamento, impressão, pausa, retomada e parada. Ele aplica tolerância limitada de desvio de relógio (`±5 s`), impede regressões espúrias de fase, escreve progresso sanitizado no `stderr` (suprimível com `--quiet`) e grava observações locais consultáveis offline via `jobs list` e `jobs info`. Durante a escuta, captura passivamente diagnósticos push-only de armazenamento (`storage`) e sinal Wi-Fi (`network`) quando o firmware os publica em `print/report` ou `buried/report`.
+A investigação da câmera trouxe uma surpresa no protocolo: embora o campo na telemetria `info` se chame `urls.rtspUrl`, na Kobra X ele aponta para `http://<ip>:18088/live/<token>` servindo um fluxo HTTP-FLV v1 somente de vídeo em 1280×720. O firmware expõe comandos MQTT `video/startCapture` (passando pelos estados `initSuccess`, `joinSuccess` e `pushStarted`) e `video/stopCapture` (`pushStopped`), mas um teste de cold-start logo após reiniciar a impressora sem abrir app nem slicer mostrou que o stream direto já nasce disponível no boot.
 
-Quando a impressora fica em ambiente escuro, `light on` e `light off` acionam o LED da câmara (`type: 3`) tanto em repouso quanto durante a impressão. Como é uma ação reversível e não afeta o movimento da impressora, o comando dispensa `--execute`, mas mantém `.device.lock`, consulta prévia (`light/query`) para evitar publicações redundantes e confirmação pós-ACK.
-
-A câmera funciona em modo somente leitura primeiro. `camera snapshot` e `camera pipe` validam que a URL anunciada pelo MQTT aponta estritamente para `http://<ip-pareado>:18088/live/<token>`, desabilitam proxies e redirecionamentos e leem o fluxo HTTP-FLV diretamente. Nos testes após reinicialização completa da Kobra X, o firmware já entrega o stream direto sem exigir `video/startCapture`. Apenas quando a leitura direta falha (e `--no-start-capture` não foi passado) a CLI envia um único `video/startCapture` e tenta `video/stopCapture` na saída como limpeza de melhor esforço. Em `camera snapshot`, os bytes FLV validados vão para o `ffmpeg` via `stdin`, de modo que a URL com token nunca aparece em `argv`, logs ou exceções.
+Por isso, `camera snapshot` e `camera pipe` validam que a URL anunciada aponta estritamente para o IPv4 pareado na porta `18088` em `/live/<token>`, desabilitam proxies e redirecionamentos e tentam primeiro a leitura direta somente leitura (`direct`). Apenas quando essa leitura falha (e `--no-start-capture` não foi passado) a CLI envia um único `video/startCapture` e tenta `video/stopCapture` na saída como limpeza de melhor esforço. Em `camera snapshot`, os bytes FLV validados vão para o `ffmpeg` via `stdin`, de modo que a URL com token nunca aparece em `argv`, logs ou exceções.
 
 ![Snapshot 1280x720 capturado localmente da Anycubic Kobra X com kobra-lan camera snapshot sobre HTTP-FLV](./camera-snapshot.jpg)
 
-Para conferir o que está gravado na memória da impressora ou no trabalho atual, `files preview` consulta `file/fileDetails` via MQTT e extrai os PNGs embutidos em base64 usando apenas Python puro, sem depender de binários externos. O modo padrão (`--kind preview`) extrai o mapa de topo da mesa em `512×512` (`png_image`), enquanto `--kind thumbnail` extrai a renderização isométrica em `260×260` (`thumbnail`). Antes de gravar atomicamente, o código valida assinatura PNG, chunks `IHDR`/`IDAT`/`IEND`, CRCs, dimensões máximas (`4096×4096`) e teto de buffer descomprimido (`64 MiB`).
+Para inspecionar a mesa no escuro, `light on` e `light off` acionam o LED da câmara (`type: 3`, `brightness: 100` ou `0`) tanto em repouso quanto durante a impressão. Como é uma ação reversível e não afeta o movimento dos eixos, o comando dispensa `--execute`, mas mantém `.device.lock`, consulta prévia (`light/query`) para evitar publicações redundantes e confirmação pós-ACK. Na verificação ao vivo no firmware `2.0.2.8`, o próprio `camera snapshot` em modo `direct` confirmou o acionamento óptico: o JPEG 1280×720 saltou de 6.547 bytes no escuro para 36.766 bytes com o LED aceso.
+
+Os previews de arquivos vieram da inspeção do tópico `file/fileDetails`, que retorna em base64 duas imagens PNG distintas quando o fatiador as embutiu no G-code: `png_image` (vista de topo da mesa em `512×512`) e `thumbnail` (miniatura isométrica em `260×260`). `files preview` decodifica e valida assinatura PNG, chunks `IHDR`/`IDAT`/`IEND`, CRCs, dimensões máximas (`4096×4096`) e teto de buffer descomprimido (`64 MiB`) em Python puro, sem binários externos, aceitando um arquivo armazenado ou `--active`.
 
 ![Comparação lado a lado dos dois PNGs extraídos por kobra-lan files preview no firmware 2.0.2.8: vista de topo da mesa em 512x512 à esquerda e miniatura isométrica em 260x260 à direita](./file-previews.png)
 
-## Matriz de qualificação real e limites do firmware
+No `print watch`, o acompanhamento cobre preparação (`auto_leveling`, `vibrating`, `flow_calibrating`), troca de filamento, impressão, pausa, retomada e parada, com tolerância limitada de relógio (`±5 s`), guarda contra regressões de fase e gravação de observações locais consultáveis offline em `jobs list` e `jobs info`. Uma sonda em todas as nove consultas MQTT somente leitura em repouso no firmware `2.0.2.8` (`info/query`, `info/net`, `status/query`, `print/query`, `print/getSliceParam`, `peripherie/query`, `light/query`, `multiColorBox/getInfo` e `file/listLocal`) mostrou que `storage_total`, `storage_used` e `wifi_signal` nunca são retornados sob demanda; eles chegam apenas como eventos push-only em `print/report` e `buried/report` durante transições de impressão. Assim, `status` degrada esses campos para `null` em repouso, enquanto `print watch` os captura passivamente quando aparecem.
 
-Todas as regras de compatibilidade ficam centralizadas em `kobra_lan/qualification.py`, separando o que está implementado e testado offline do que foi efetivamente observado em hardware real. Cada comando expõe flags como `hardware_start_validated`, `hardware_camera_validated`, `hardware_light_validated` e `hardware_preview_validated` para que scripts e agentes não confundam cobertura sintética com validação física.
+## O que o firmware não expõe e a matriz de qualificação real
+
+Parte importante da engenharia reversa foi provar o que o firmware stock da Kobra X simplesmente não oferece na LAN, para a CLI não inventar abstrações frágeis:
+
+- Download de arquivos armazenados (`files download`): no `libmach_mqtt.so`, os structs `mach_mqtt::FDM::Control` cobrem apenas `listLocal`, `listUdisk`, `fileDetails`, `deleteLocal`, `renameFile`, `listVideo` e `deleteVideo`, e `getDownloadUrls` no `libWorkbench.so` chama apenas endpoints REST da nuvem. Nas sondas ao vivo, `GET /gcode_upload?s=<token>` devolveu `code 19004` (`Only POST method is allowed`), dezenas de rotas candidatas nas portas `18910` e `18088` retornaram `404`, ações MQTT candidatas devolveram apenas ACK vazio sem `/file/report` e `fileKey` no `listLocal` revelou ser somente `md5(filename)`.
+- Telemetria de energia e potência: inspeção de `libmach_mqtt.so` e `libWorkbench.so`, somada a sondas em `info/statistic-query`, `properties/read`, `tempature/query` e tópicos candidatos, confirmou que não existe leitura de watts, corrente, kWh nem PWM do aquecedor na LAN. As referências a `energy` na interface são apenas o timeout de suspensão da tela em `option_settings`, e `info/statistic-query` expõe somente contadores acumulados (`print_count`, `print_total_minutes` e material consumido).
+- Resultado terminal e histórico no firmware: o firmware `2.0.2.2` reporta `task_id: "-1"` e deixa `last_project` vazio tanto após conclusão normal quanto após cancelamento. Por isso, `print watch` e `jobs info` registram o resultado terminal como `unknown` em vez de supor sucesso.
+- Revogação de credenciais e primeiro boot: como o cliente oficial nunca chama `accountDeleteUrl`, `printer remove` apaga apenas o perfil local (`device_credentials_revoked: false`), e o código `19002` no `/ctrl` orienta alternar o modo LAN no painel para limpar clientes antigos. A exigência de conta Anycubic no assistente inicial pós-reset de fábrica não foi testada de forma destrutiva e segue registrada como não verificada.
+
+Todas as regras de compatibilidade ficam centralizadas em `kobra_lan/qualification.py`, separando código implementado, cobertura offline e evidência em hardware real por meio de flags como `hardware_start_validated`, `hardware_camera_validated`, `hardware_light_validated` e `hardware_preview_validated`:
 
 | Alvo e firmware | Nível | Evidência observada em hardware |
 | --- | --- | --- |
@@ -137,14 +163,7 @@ Todas as regras de compatibilidade ficam centralizadas em `kobra_lan/qualificati
 | Kobra X (`20030`), firmware `2.0.2.8` | `qualified` | Leitura (`doctor`, `status`, `slots list`, `files list`/`info`), `light status`/`on`/`off` com confirmação óptica, câmera (`status`/`snapshot`/`pipe`) e `files preview` (`512×512` e `260×260`); mutações de impressão aguardam rodada dedicada |
 | Família LAN (`20024` a `20029`) | `experimental_readonly` | Opt-in via `--experimental-model` para Kobra 3, Kobra S1, Kobra 3 Max, Kobra 3 V2, Kobra 4 e Kobra S1 Max; permite apenas leitura (incluindo `slots list` para carretel único e ACE externo) e bloqueia mutações com saída `2` |
 
-Na rodada de qualificação de `print start` na Kobra X (`2.0.2.2`), nove execuções reais cobriram `PLA High Speed` nos quatro slots integrados (`1` a `4`), remapeamento cruzado (`0=2, 1=1`), índices esparsos (`0=1, 2=3`), índice único não-zero (`2=3`), dois índices compartilhando o mesmo slot físico (`0=1, 1=1`, caso em que o firmware pulou nativamente todas as trocas desnecessárias de filamento), as três variações de flags isoladas de preparação em `0=1` (pulando nivelamento, rodando compensação de vibração em ~96 s e calibração de fluxo em ~138 s) e `PETG` no slot `4` (`0=4`). Combinações fora desse conjunto, como materiais mistos, múltiplos flags de calibração ativos ao mesmo tempo ou unidades ACE externas para início de impressão, continuam marcadas como `hardware_start_validated: false` ou são recusadas na validação.
-
-As investigações diretas no firmware também registraram limites práticos que a CLI não tenta mascarar:
-
-- Não foi encontrado nenhum endpoint LAN (HTTP nas portas `18910` e `18088` ou MQTT `file/*`) para baixar `.gcode` ou vídeos `.mp4` armazenados na impressora; o campo `fileKey` retornado em `listLocal` é apenas `md5(filename)`. Por isso, `files download` não existe.
-- O firmware `2.0.2.2` publica `task_id: "-1"` e deixa `last_project` vazio tanto após conclusão normal quanto após cancelamento. Por isso, `print watch` e `jobs info` registram o resultado terminal como `unknown` em vez de supor sucesso.
-- A inspeção estática do `AnycubicSlicerNext` mostrou que o cliente oficial nunca chama o campo `accountDeleteUrl` ao remover uma impressora; `printer remove` apaga apenas o perfil local e reporta `device_credentials_revoked: false`. Quando a impressora atinge o limite de clientes pareados, o provisionamento identifica o código `19002` e orienta o reset do modo LAN no painel.
-- O comportamento do assistente de primeiro boot após um reset de fábrica não foi testado de forma destrutiva e permanece registrado como não verificado.
+Na qualificação de `print start` na Kobra X (`2.0.2.2`), depois da primeira impressão de quatro cores ponta a ponta, uma matriz de nove peças pequenas de teste validou `PLA High Speed` nos quatro slots integrados (`1` a `4`), remapeamento cruzado (`0=2, 1=1`, observando os três ciclos completos de `filament_cutting`, `extfilbox_filament_unfeeding`, `extfilbox_filament_feeding` e `nozzle_purging`), índices esparsos (`0=1, 2=3`), índice único não-zero (`2=3`), as três variações de flags isoladas de preparação em `0=1` (pulando nivelamento, rodando compensação de vibração em ~96 s e calibração de fluxo em ~138 s) e `PETG` no slot `4` (`0=4`). Um achado útil dessa matriz veio da oitava execução: ao mapear dois índices de cor para o mesmo slot físico (`0=1, 1=1`, ambos apontando para `ams_index: 0`), o firmware `2.0.2.2` pulou nativamente todas as três trocas de filamento sem acionar corte nem purga.
 
 ## Testes offline, empacotamento e plataformas
 

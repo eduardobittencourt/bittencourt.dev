@@ -1,6 +1,6 @@
 ---
-title: "Direct LAN CLI for the Anycubic Kobra X"
-summary: "A daemonless Python CLI for operating an Anycubic Kobra X on a local network, built for both shell scripts and AI agents to slice, map filament colors, start reviewed prints, monitor progress, and inspect the bed over the local camera."
+title: "Reverse engineering and building a LAN CLI for the Anycubic Kobra X"
+summary: "How I mapped the Anycubic Kobra X local protocols (SSDP, AES-128-CBC bootstrap, raw MQTT 3.1.1 over mTLS, and HTTP-FLV) and built a daemonless Python CLI for human scripts and AI agents to slice, map colors, print, and inspect the bed locally."
 publishedAt: 2026-10-07
 updatedAt: 2026-12-05
 status: "in-use"
@@ -30,13 +30,19 @@ updates:
     note: "Added direct LAN pairing with explicit TLS fingerprint consent and a gated Debian 13 / Ubuntu 24.04 .deb release pipeline."
 ---
 
-Running an Anycubic Kobra X without the cloud usually means keeping the desktop slicer open or running an extra bridge such as KX-Bridge, Moonraker, or Home Assistant. I wanted a local CLI that works for human shell scripts while letting AI agents run the full print loop on my own network: slice a model headlessly, inspect loaded filaments, map colors and materials to the right slots, upload the G-code without altering its bytes, start the print with explicit calibration flags, track every phase, and verify the physical result through the camera.
+Running an Anycubic Kobra X without the cloud usually means keeping the desktop slicer open or running an extra bridge such as KX-Bridge, Moonraker, or Home Assistant. I wanted a local CLI that works for human shell scripts while letting AI agents run the full print loop on my own network: slice headlessly, inspect loaded filaments, map colors and materials to the right slots, upload the G-code without altering its bytes, start the print with explicit calibration flags, track every phase, and verify the physical result through the camera.
 
-That became [kobra-lan-cli](https://github.com/eduardobittencourt/kobra-lan-cli), a direct Python (`>= 3.11`) client with `cryptography>=41` as its only runtime dependency. There is no background daemon. Commands print readable English text by default and accept `--json` before the subcommand to return a version-1 machine envelope. Slicing stays in the official `AnycubicSlicerNext` binary; the CLI preserves the sliced `.gcode` bytes and handles everything between the G-code file and the printer.
+Because there is no official SDK for Kobra X LAN mode, building [kobra-lan-cli](https://github.com/eduardobittencourt/kobra-lan-cli) started with reverse engineering the wire protocol. I combined static inspection of the Linux `AnycubicSlicerNext` (`1:2.0.0.6`) binaries, public community protocol references (`stribor/anycubic_kobrax`, `KX-Bridge`, and `Nino6689/anycubic-lan`), and read-only live probes against my own Kobra X running firmware `2.0.2.2` and `2.0.2.8`. The resulting client is pure Python (`>= 3.11`) with `cryptography>=41` as its only runtime dependency, no background daemon, readable English text by default, and a version-1 `--json` envelope for scripts and agents.
 
-## Local architecture and the four Kobra X protocols
+## Reverse engineering the LAN protocol
 
-Once LAN mode is enabled on the printer touchscreen, all traffic stays on the local network across four ports. Normal operation makes zero cloud or telemetry requests.
+Scanning 17 common TCP ports on the Kobra X in LAN mode turned up exactly three open ports (`9883`, `18088`, and `18910`), alongside `UDP 1900` multicast. Every other port refused connections.
+
+To map what each service accepts without firing blind mutating requests at hardware, I inspected three shared libraries shipped with `AnycubicSlicerNext` (`1:2.0.0.6`):
+
+- `/usr/lib/libmach_mqtt.so` contains Boost.PFR-reflected C++ structs (`mach_mqtt::FDM::Control::*` and `Report::*`). That gave me the full catalog of LAN control actions, the exact two fields in `urls` (`fileUploadurl` and `rtspUrl`), and the firmware's own spelling quirks such as `tempature`, `peripherie`, and `modelId` alternating with `modeId`.
+- `/usr/lib/libWorkbench.so` embeds the Workbench V3 web bundle (`lanTopic_v3.js`, `addPrinter_vue.js`, `printerList_vue.js`, and `ssdp.js`). Reading it uncovered the complete set of LAN query topics, error `code 19002` handled as `pinter_limit_reached` (paired client connection limit, typo included), and the fact that the official client never calls `accountDeleteUrl` when deleting a printer.
+- `/usr/lib/libssdplib.so` explained why generic SSDP discovery found nothing: the printer ignores `ST: ssdp:all` and replies only to the proprietary search target `ST: ac:3dprinter:fdm`.
 
 ![Local LAN architecture connecting an AI agent or human operator, headless Anycubic Slicer Next CLI, kobra-lan CLI, and an Anycubic Kobra X printer over four local protocols](./lan-architecture.svg)
 
@@ -47,11 +53,20 @@ Once LAN mode is enabled on the printer touchscreen, all traffic stays on the lo
 | `TCP 9883` (MQTT/TLS) | mTLS with SHA-256 server pin | Telemetry, filament slot inventory, file listings and previews, chamber light, print start, and lifecycle control |
 | `TCP 18088` (HTTP-FLV) | Printer to client | Local 1280×720 camera stream at `/live/<token>` used by `camera snapshot` and `camera pipe` |
 
-`printer discover` sends bounded SSDP probes on the local subnet, accepts a reply only when both the `LOCATION` host and the `ip` query parameter match the UDP source IPv4 address, strips raw `LOCATION` URLs and cloud binding codes (`cn`), and never auto-pairs. Across routed VLANs or Wi-Fi networks with client isolation, you pass the printer IPv4 address directly to `printer pair`.
+## SSDP discovery, AES-128-CBC bootstrap, and raw MQTT 3.1.1 over TLS
 
-Initial pairing inherits a constraint fixed by the printer firmware: the HTTP `/ctrl` exchange is unauthenticated and returns the printer's credential bundle encrypted with AES-128-CBC and PKCS#7 padding. Pairing should therefore happen only on a trusted LAN. After receiving the provisioned client certificate, `observe_fingerprint` opens a TLS-only connection to port `9883` without sending an MQTT `CONNECT` packet, username, or password, reads the server's DER certificate, and requires explicit acceptance of its SHA-256 fingerprint on the terminal (or an exact 64-hex `--trust-sha256` value for unattended setup, with no `--yes` bypass).
+Sending `M-SEARCH` with `ST: ac:3dprinter:fdm` immediately produced unicast replies from port `1900` carrying `USN: uuid:fdm:<mac>` and a `LOCATION` header packing metadata into the query string (`http://<ip>:18910/info?cn=<cloud_code>&ctrlType=lan&deviceName=...&ip=<ip>&modelId=20030&...`). The reply omits the firmware version and includes a cloud binding code (`cn`). `printer discover` therefore checks that both the `LOCATION` host and the `ip` query parameter match the UDP sender IPv4 address, strips raw `LOCATION` URLs and `cn` from output, flags `firmware_verified: false`, and never auto-pairs. Across routed VLANs or Wi-Fi networks with client isolation, you pass the printer IPv4 directly to `printer pair`.
 
-Only after fingerprint consent and a pinned read-only status check does the CLI publish `~/.config/kobra-lan/profiles/<name>/config.json` atomically (`0600` files inside `0700` user-owned directories, rejecting symlink components). Every subsequent MQTT connection verifies the saved SHA-256 pin before sending credentials and aborts if the certificate changes.
+Initial pairing on port `18910` follows a two-step exchange fixed by the firmware. First, `GET /info` returns a `token` of at least 32 characters and `ctrlInfoUrl` (`http://<ip>:18910/ctrl`). The client splits that `token` in half:
+
+- The first 16 bytes (`token[:16]`) sign `POST /ctrl` through two chained MD5 hashes: `inner = md5(token[:16])` and `sign = md5(inner + ts + nonce)`, sent alongside millisecond timestamp `ts`, a six-character `nonce`, and an uppercase UUID `did`.
+- The next 16 bytes (`token[16:32]`) are the AES-128-CBC key used to decrypt `data.info` (base64), with the response's `data.token` as the 16-byte IV and PKCS#7 padding.
+
+The decrypted JSON holds `deviceId`, `modelId` (or `modeId`), `username`, `password`, `devicecrt`, and `devicepk`. Because the HTTP `/ctrl` exchange is unauthenticated and CBC provides no authenticity, pairing belongs on a trusted LAN only. Next, `observe_fingerprint` opens a TLS-only socket on port `9883` presenting the client certificate without sending an MQTT `CONNECT` packet, username, or password, reads the server's DER certificate, and requires explicit acceptance of its SHA-256 fingerprint on the terminal (or an exact 64-hex `--trust-sha256` value, with no `--yes` bypass). Only after fingerprint consent and a pinned read-only status query does the CLI publish `~/.config/kobra-lan/profiles/<name>/config.json` atomically (`0600` files inside `0700` user-owned directories, rejecting symlink components).
+
+On port `9883`, instead of pulling in `paho-mqtt`, I implemented a synchronous subset of MQTT 3.1.1 directly on top of `ssl.SSLContext` and `socket` in `kobra_lan/mqtt.py` (building `0x10 CONNECT`, `0x82 SUBSCRIBE`, `0x30 PUBLISH`, and `0xE0 DISCONNECT` packets). That lets the client compare the server DER SHA-256 via `hmac.compare_digest` before serializing credentials into `CONNECT`, and ensures no silent reconnect or replay can happen on a physical command.
+
+Commands publish to `anycubic/anycubicCloud/v1/slicer/printer/<model_id>/<printer_id>/<kind>`, while the client subscribes to `anycubic/anycubicCloud/v1/printer/+/<model_id>/<printer_id>/#`. Live probes exposed a quirk of firmware `2.0.2.2`: after receiving a query with a `msgid`, the printer sends a correlated ACK on `/response` carrying that `msgid` (`code: 0`), then publishes `/<kind>/report` carrying its own different `msgid`. To avoid reading stale or retained broker messages, `query` waits for the correlated ACK first and checks report timestamp freshness before returning.
 
 ## End-to-end workflow for humans and AI agents
 
@@ -84,7 +99,9 @@ From there, an operator or agent runs five explicit steps. Placing `--json` befo
   --plan-sha256 PLAN_SHA256 --execute
 ```
 
-`gcode inspect` validates every `; paint_info =` declaration and extracts sorted `T<n>` tool indices offline. On the printer side, `slots list` queries `multiColorBox/getInfo` and returns each slot's material type, RGB and hex color, remaining percentage, and `available_for_start` flag. An agent matches the two JSON payloads to build repeatable `--slot-map PAINT_INDEX=SLOT` arguments, including non-zero paint indices, cross-remapped colors, sparse subsets, or multiple paint indices sharing one physical spool.
+`gcode inspect` validates every `; paint_info =` declaration and extracts sorted `T<n>` tool indices offline. On the printer side, `slots list` queries `multiColorBox/getInfo` (where the Kobra X onboard four-slot box reports `id: -1`, `ams_index` `0..3`, and status `5` for a loaded slot) and returns each slot's material type, RGB and hex color, remaining percentage, and `available_for_start` flag.
+
+An agent matches those two JSON payloads to build repeatable `--slot-map PAINT_INDEX=SLOT` arguments. On the wire, `kobra_lan/start.py` builds the `print/start` payload with `url: ""` (indicating a file already in local storage), the file `md5` and exact byte size, `ams_settings.use_ams: true` with `ams_box_mapping` (`paint_index`, `ams_index`, `paint_color`, RGBA `ams_color`, and `material_type`), and `task_settings` holding the three preparation flags (`auto_leveling`, `vibration_compensation`, and `flow_calibration`).
 
 Three design guardrails keep scripts and agents from triggering accidental hardware actions or unsafe retries:
 
@@ -101,9 +118,9 @@ Exit codes follow a fixed automation contract:
 | `3` | `operation_failed` or `diagnostic_failed` | Network, I/O, missing external dependency, or operational `doctor` failure |
 | `130` | `interrupted` | Manual `SIGINT` during streaming, watching, or post-publish waits |
 
-## Monitoring, camera, chamber light, and previews
+## HTTP-FLV camera, chamber LED, `print watch`, and previews
 
-Once a print starts, tracking progress and checking the physical build plate stay local:
+Once a print starts, continuous progress tracking and visual checks run locally side by side:
 
 ```sh title="Watch progress in one terminal while running light, snapshot, and preview in another"
 # Terminal 1: stream progress continuously until completion or timeout
@@ -115,21 +132,30 @@ Once a print starts, tracking progress and checking the physical build plate sta
 ./kobra-lan --printer bench files preview --active --output /tmp/plate.png --overwrite
 ```
 
-`print watch` tracks an active print continuously across preparation phases (`auto_leveling`, `vibrating`, `flow_calibrating`), filament changes, printing, pause, resume, and stopping. It enforces bounded clock-skew tolerance (`±5 s`), guards against backward phase regressions, streams sanitized progress to `stderr` (`--quiet` suppresses it), and saves local observations under `--state-dir` for offline inspection with `jobs list` and `jobs info`. While listening, it also captures push-only `storage` and `network` (Wi-Fi RSSI) fields passively whenever the firmware emits `print/report` or `buried/report`.
+Probing the camera exposed a neat protocol quirk: even though the field in MQTT `info` is named `urls.rtspUrl`, on the Kobra X it points to `http://<ip>:18088/live/<token>` serving a video-only HTTP-FLV v1 stream at 1280×720. The protocol defines MQTT `video/startCapture` (`initSuccess` through `joinSuccess` to `pushStarted`) and `video/stopCapture` (`pushStopped`), yet a cold-start check right after a clean printer reboot with no prior app or slicer session proved the direct FLV stream is already live at boot.
 
-When the printer sits in a dim room, `light on` and `light off` toggle the chamber LED (`type: 3`) while idle or printing. Because toggling a light is reversible and does not move axes or affect an active print, it omits `--execute`, while still keeping `.device.lock`, a pre-flight `light/query` no-op check, and bounded post-ACK confirmation.
-
-Camera capture takes a read-only-first path. `camera snapshot` and `camera pipe` validate that the MQTT-announced URL uses plain `http` against the exact paired IPv4 address on port `18088` with path `/live/<token>`, disable proxies and redirects, and try a direct HTTP-FLV read first. Live cold-start tests after a full printer reboot confirmed that the Kobra X serves the direct stream immediately without needing `video/startCapture`. Only if the direct read fails (and `--no-start-capture` is omitted) does the CLI send one `video/startCapture` and run best-effort `video/stopCapture` cleanup on exit. For `camera snapshot`, validated FLV bytes pipe into `ffmpeg` over `stdin`, so stream URLs and tokens never appear in `argv`, logs, JSON output, or exceptions.
+Because of that, `camera snapshot` and `camera pipe` validate that the announced URL targets the exact paired IPv4 address on port `18088` under `/live/<token>`, disable proxies and redirects, and try a read-only `direct` read first. Only if that direct read fails (and `--no-start-capture` is omitted) does the CLI send one `video/startCapture` and attempt best-effort `video/stopCapture` cleanup on exit. For `camera snapshot`, validated FLV bytes pipe into `ffmpeg` over `stdin`, keeping stream URLs and tokens out of `argv`, logs, JSON output, and exceptions.
 
 ![1280x720 local camera snapshot captured from the Anycubic Kobra X with kobra-lan camera snapshot over HTTP-FLV](./camera-snapshot.jpg)
 
-To inspect a stored file or the currently running job visually, `files preview` queries `file/fileDetails` over MQTT and decodes the embedded base64 PNGs in pure Python with zero external image tools. The default `--kind preview` extracts the `512×512` top-down build plate image (`png_image`), while `--kind thumbnail` extracts the `260×260` isometric render (`thumbnail`). Before writing atomically without following symlinks, the decoder validates the PNG signature, `IHDR`/`IDAT`/`IEND` chunks, CRCs, maximum dimensions (`4096×4096`), and a `64 MiB` decompressed pixel limit.
+When the printer sits in a dim room, `light on` and `light off` toggle the chamber LED (`type: 3`, `brightness: 100` or `0`) while idle or printing. Because toggling a light is reversible and does not move axes, it omits `--execute`, while keeping `.device.lock`, a pre-flight `light/query` no-op check, and bounded post-ACK confirmation. On firmware `2.0.2.8`, direct `camera snapshot` served as optical proof: the 1280×720 JPEG jumped from 6,547 bytes in the dark to 36,766 bytes with the LED turned on.
+
+Stored-file previews came out of probing `file/fileDetails`, which returns two distinct base64 PNG payloads when embedded by the slicer: `png_image` (`512×512` top-down build plate view) and `thumbnail` (`260×260` isometric render). `files preview` validates the PNG signature, `IHDR`/`IDAT`/`IEND` chunks, CRCs, maximum dimensions (`4096×4096`), and a `64 MiB` decompressed pixel limit in pure Python with zero external image tools, supporting either a stored filename or `--active`.
 
 ![Side-by-side comparison of the two PNGs extracted by kobra-lan files preview on firmware 2.0.2.8: 512x512 top-down plate view on the left and 260x260 isometric thumbnail on the right](./file-previews.png)
 
-## Hardware qualification matrix and firmware limits
+`print watch` tracks active jobs across preparation (`auto_leveling`, `vibrating`, `flow_calibrating`), filament changes, printing, pause, resume, and stopping, enforcing bounded clock-skew tolerance (`±5 s`), phase regression guards, and local observation persistence inspectable offline via `jobs list` and `jobs info`. Probing all nine idle read-only MQTT queries on firmware `2.0.2.8` (`info/query`, `info/net`, `status/query`, `print/query`, `print/getSliceParam`, `peripherie/query`, `light/query`, `multiColorBox/getInfo`, and `file/listLocal`) proved that `storage_total`, `storage_used`, and `wifi_signal` are never returned on demand; they arrive only as unsolicited push-only `print/report` and `buried/report` events during print transitions. Idle `status` therefore degrades those blocks cleanly to `null`, while `print watch` captures them passively whenever they arrive.
 
-Compatibility rules live in one registry (`kobra_lan/qualification.py`) that keeps implemented code, offline tests, and live hardware observations separate. Every command reports flags such as `hardware_start_validated`, `hardware_camera_validated`, `hardware_light_validated`, and `hardware_preview_validated` so scripts and agents never mistake synthetic test coverage for physical proof.
+## What the firmware does not expose and the hardware matrix
+
+Half of the reverse-engineering work was proving what stock Kobra X firmware does not expose over LAN so the CLI never papers over missing capabilities:
+
+- Stored-file downloads (`files download`): in `libmach_mqtt.so`, `mach_mqtt::FDM::Control` covers only `listLocal`, `listUdisk`, `fileDetails`, `deleteLocal`, `renameFile`, `listVideo`, and `deleteVideo`, and `getDownloadUrls` in `libWorkbench.so` targets cloud REST APIs only. Live read-only probes showed `GET /gcode_upload?s=<token>` returning `code 19004` (`Only POST method is allowed`), candidate download routes on ports `18910` and `18088` returning `404`, candidate MQTT `file/*` download actions returning only empty ACKs with no `/file/report`, and `listLocal`'s `fileKey` turning out to be simply `md5(filename)`.
+- Power and energy telemetry: static inspection of `libmach_mqtt.so` and `libWorkbench.so` plus live probes across `info/statistic-query`, `properties/read`, `tempature/query`, and candidate power topics confirmed there is no LAN telemetry for watts, current, kWh, or heater PWM duty cycle. References to `energy` in the UI are strictly screen-sleep timeout settings in `option_settings`, and `info/statistic-query` exposes only cumulative counters (`print_count`, `print_total_minutes`, and filament used).
+- Terminal job outcomes: firmware `2.0.2.2` reports `task_id: "-1"` and an empty `last_project` after both normal completion and cancellation, so `print watch` and `jobs info` record terminal outcomes as `unknown` instead of guessing.
+- Credential revocation and first boot: because the official client never invokes `accountDeleteUrl`, `printer remove` deletes local profile files only (`device_credentials_revoked: false`), and `/ctrl` error `code 19002` instructs you to toggle LAN mode on the panel to clear stale paired clients. Whether a factory-reset Kobra X requires an Anycubic account during its first-boot wizard remains untested via destructive reset and is documented as unverified.
+
+All compatibility rules live in `kobra_lan/qualification.py`, separating implemented code, offline test coverage, and live hardware evidence through flags such as `hardware_start_validated`, `hardware_camera_validated`, `hardware_light_validated`, and `hardware_preview_validated`:
 
 | Target and firmware | Tier | Live hardware evidence |
 | --- | --- | --- |
@@ -137,14 +163,7 @@ Compatibility rules live in one registry (`kobra_lan/qualification.py`) that kee
 | Kobra X (`20030`), firmware `2.0.2.8` | `qualified` | Read-only checks (`doctor`, `status`, `slots list`, `files list`/`info`), `light status`/`on`/`off` with optical snapshot confirmation, camera (`status`/`snapshot`/`pipe`), and `files preview` (`512×512` and `260×260`); print and file mutations remain unvalidated until a dedicated run |
 | LAN-family models (`20024` to `20029`) | `experimental_readonly` | Opt-in via `--experimental-model` for Kobra 3, Kobra S1, Kobra 3 Max, Kobra 3 V2, Kobra 4, and Kobra S1 Max; read-only inspection only (including single-spool and external ACE `slots list`), with all mutating commands blocked with exit `2` |
 
-During the Kobra X (`2.0.2.2`) print-start qualification session, nine live runs verified `PLA High Speed` across all four onboard slots (`1` to `4`), cross-remapped two-color mapping (`0=2, 1=1`), sparse indices (`0=1, 2=3`), single non-zero paint index (`2=3`), shared physical slot mapping (`0=1, 1=1`, where the firmware skipped all superfluous filament swaps natively), the three alternative single-flag preparation tuples on `0=1` (skipping auto-leveling, observing ~96 s of vibration compensation, and ~138 s of flow calibration), and single-filament `PETG` on slot `4` (`0=4`). Unobserved combinations such as mixed materials, multiple simultaneous calibration flags, or external ACE starts stay marked `hardware_start_validated: false` or fail validation.
-
-Direct firmware investigations also documented four boundaries the CLI refuses to paper over:
-
-- Stock firmware `2.0.2.2` exposes no LAN download endpoint on HTTP ports `18910` or `18088` or over MQTT `file/*` for stored `.gcode` or timelapse `.mp4` files; `listLocal`'s `fileKey` is simply `md5(filename)`. `files download` is therefore omitted.
-- Firmware `2.0.2.2` reports `task_id: "-1"` and an empty `last_project` after both normal completion and cancellation, so `print watch` and `jobs info` report terminal outcomes as `unknown` instead of guessing.
-- Static inspection of `AnycubicSlicerNext` showed that the official client never calls the `accountDeleteUrl` field during printer removal; `printer remove` deletes local profile files only and reports `device_credentials_revoked: false`. When the printer hits its paired-client limit, provisioning detects error code `19002` and directs you to toggle or reset LAN mode on the panel.
-- Whether a factory-reset Kobra X requires an Anycubic account during its first-boot wizard before LAN mode can be toggled has not been tested via destructive reset and remains documented as unverified.
+After the first end-to-end four-color CLI print on firmware `2.0.2.2`, a nine-run live matrix of small test chips validated `PLA High Speed` across all four onboard slots (`1` to `4`), cross-remapped two-color mapping (`0=2, 1=1`, exercising three full `filament_cutting`, `extfilbox_filament_unfeeding`, `extfilbox_filament_feeding`, and `nozzle_purging` cycles), sparse indices (`0=1, 2=3`), a single non-zero paint index (`2=3`), the three isolated alternative preparation tuples on `0=1` (skipping auto-leveling, running ~96 s of vibration compensation, and ~138 s of flow calibration), and single-filament `PETG` on slot `4` (`0=4`). One handy finding came from the eighth run: mapping two paint indices to the same physical slot (`0=1, 1=1`, both targeting `ams_index: 0`) caused firmware `2.0.2.2` to skip all three superfluous filament changes natively with zero cutting or purging.
 
 ## Offline tests, packaging, and platforms
 
