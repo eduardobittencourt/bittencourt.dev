@@ -1,5 +1,19 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "astro",
-  "cleanUrls": true
+  "buildCommand": "pnpm build",
+  "outputDirectory": "dist",
+  "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/carreira",
+      "destination": "/pt/sobre",
+      "permanent": true
+    },
+    {
+      "source": "/trabalho/:path*",
+      "destination": "/pt/sobre",
+      "permanent": true
+    }
+  ]
 }

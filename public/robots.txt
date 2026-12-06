@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://bittencourt.dev/sitemap-index.xml
