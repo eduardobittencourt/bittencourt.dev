@@ -89,7 +89,7 @@ kobra-lan --json --printer bench print start plate_1.gcode \
 Três regras do desenho evitam que um script ou agente acione hardware por engano ou repita comandos perigosos:
 
 - Toda operação física ou destrutiva (`files upload`, `files delete`, `print start`, `print pause`, `print resume` e `print cancel`) exige `--execute`. No upload e no início de impressão, o comando exige também `--sha256` ou `--plan-sha256` calculados na etapa anterior; se o arquivo, o mapeamento de slots, o material ou qualquer uma das três opções de calibração mudar, o hash muda e o envio falha.
-- Todas as mutações compartilham um lock por dispositivo (`.device.lock`) dentro de `--state-dir` e gravam marcadores duráveis antes de publicar na rede (`starts/<device>/<attempt_id>.attempt` e recibos `.json`). Reimpressões intencionais do mesmo arquivo precisam apontar explicitamente para a tentativa anterior via `--reprint-from`.
+- Todas as operações de escrita compartilham um lock por dispositivo (`.device.lock`) dentro de `--state-dir`, mas apenas `files upload` e `print start` gravam marcadores duráveis de tentativa (como `starts/<device>/<attempt_id>.attempt`) e recibos `.json` antes de publicar na rede. Reimpressões intencionais do mesmo arquivo precisam apontar explicitamente para a tentativa anterior via `--reprint-from`. Já `print pause`, `print resume`, `print cancel`, `files delete` e `light on`/`off` preservam os recibos existentes sem criar novos marcadores; após um resultado incerto nesses comandos, o operador ou agente deve consultar o estado atual da impressora (`status`, `files list` ou `light status`) para confirmar o que aconteceu.
 - Nenhuma mutação faz retry automático. Se a conexão cair ou o protocolo devolver algo inesperado depois que o pacote saiu, o comando devolve status explícito de incerteza (`start_uncertain`, `control_uncertain_no_retry` ou `delete_uncertain_no_retry`), preserva a evidência parcial segura em `result` e exige nova leitura antes de qualquer ação.
 
 Os códigos de saída seguem um contrato fixo para automação:
@@ -105,8 +105,11 @@ Os códigos de saída seguem um contrato fixo para automação:
 
 Com a impressão em andamento, o monitoramento e a inspeção visual seguem totalmente locais:
 
-```sh title="Acompanhar o progresso, acender o LED da câmara, capturar foto e extrair preview"
+```sh title="Acompanhar em um terminal enquanto outro controla a luz, captura foto e extrai o preview"
+# Terminal 1: acompanhar o progresso continuamente até o fim ou timeout
 kobra-lan --printer bench print watch
+
+# Terminal 2 (em paralelo): acender o LED da câmara, capturar foto e extrair o preview ativo
 kobra-lan --printer bench light on
 kobra-lan --printer bench camera snapshot --output /tmp/bed.jpg --overwrite
 kobra-lan --printer bench files preview --active --output /tmp/plate.png --overwrite
@@ -116,7 +119,7 @@ kobra-lan --printer bench files preview --active --output /tmp/plate.png --overw
 
 Quando a impressora fica em ambiente escuro, `light on` e `light off` acionam o LED da câmara (`type: 3`) tanto em repouso quanto durante a impressão. Como é uma ação reversível e não afeta o movimento da impressora, o comando dispensa `--execute`, mas mantém `.device.lock`, consulta prévia (`light/query`) para evitar publicações redundantes e confirmação pós-ACK.
 
-A câmera funciona em modo somente leitura primeiro. `camera snapshot` e `camera pipe` validam que a URL anunciada pelo MQTT aponta estritamente para `http://<ip-pareado>:18088/live/<token>`, desabilitam proxies e redirecionamentos e leem o fluxo HTTP-FLV diretamente. Nos testes após reinicialização completa da Kobra X, o firmware já entrega o stream direto sem exigir `video/startCapture`. Apenas quando a leitura direta falha (e `--no-start-capture` não foi passado) a CLI envia um único `video/startCapture` e garante `video/stopCapture` na saída. Em `camera snapshot`, os bytes FLV validados vão para o `ffmpeg` via `stdin`, de modo que a URL com token nunca aparece em `argv`, logs ou exceções.
+A câmera funciona em modo somente leitura primeiro. `camera snapshot` e `camera pipe` validam que a URL anunciada pelo MQTT aponta estritamente para `http://<ip-pareado>:18088/live/<token>`, desabilitam proxies e redirecionamentos e leem o fluxo HTTP-FLV diretamente. Nos testes após reinicialização completa da Kobra X, o firmware já entrega o stream direto sem exigir `video/startCapture`. Apenas quando a leitura direta falha (e `--no-start-capture` não foi passado) a CLI envia um único `video/startCapture` e tenta `video/stopCapture` na saída como limpeza de melhor esforço. Em `camera snapshot`, os bytes FLV validados vão para o `ffmpeg` via `stdin`, de modo que a URL com token nunca aparece em `argv`, logs ou exceções.
 
 ![Snapshot 1280x720 capturado localmente da Anycubic Kobra X com kobra-lan camera snapshot sobre HTTP-FLV](./camera-snapshot.jpg)
 
@@ -154,7 +157,9 @@ uv run --no-build python -m unittest discover -s tests
 
 As dependências de desenvolvimento e CI ficam travadas por hash em `uv.lock` e `requirements-runtime.txt`, e o script `scripts/check_python.py` valida a instalação do pacote fora do checkout usando `--no-index --require-hashes --only-binary=:all:`. Para uso em servidor ou estação Linux, o fluxo de release no GitHub constrói um pacote `.deb` acompanhado de `SHA256SUMS` e só publica os artefatos depois de validar instalação, atualização, remoção e limpeza em containers descartáveis de Debian 13 e Ubuntu 24.04 (`amd64`).
 
-```sh title="Verificar e instalar um pacote .deb publicado"
+O pacote `.deb` publicado mais recente (`0.7.0`) ainda não inclui os recursos adicionados depois dessa release (`light`, `files preview`, qualificação no firmware `2.0.2.8` e `--experimental-model`). Para usar tudo o que está descrito neste guia antes do próximo pacote publicado, rode diretamente de um checkout da branch `main` (a partir do commit `bb287c7`) com `./kobra-lan`.
+
+```sh title="Verificar e instalar o pacote .deb publicado (baseline 0.7.0)"
 sha256sum --check SHA256SUMS
 sudo apt install ./kobra-lan-cli_0.7.0-1_all.deb
 kobra-lan --version

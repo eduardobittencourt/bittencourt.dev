@@ -89,7 +89,7 @@ kobra-lan --json --printer bench print start plate_1.gcode \
 Three design guardrails keep scripts and agents from triggering accidental hardware actions or unsafe retries:
 
 - Every physical or destructive command (`files upload`, `files delete`, `print start`, `print pause`, `print resume`, and `print cancel`) requires `--execute`. Upload and start also require `--sha256` or `--plan-sha256` from the preceding inspection step; changing the file, slot mapping, loaded material, or any of the three calibration flags changes the hash and fails closed.
-- Mutating operations share a per-device lock (`.device.lock`) under `--state-dir` and write durable attempt markers (`starts/<device>/<attempt_id>.attempt`) and JSON receipts before publishing. Intentional reprints of the same file must reference the prior attempt explicitly with `--reprint-from`.
+- Mutating operations share a per-device lock (`.device.lock`) under `--state-dir`, while only `files upload` and `print start` persist durable attempt markers (such as `starts/<device>/<attempt_id>.attempt`) and JSON receipts before publishing. Intentional reprints of the same file must reference the prior attempt explicitly with `--reprint-from`. Print lifecycle controls (`print pause`, `print resume`, `print cancel`), `files delete`, and `light on`/`off` preserve existing receipts without creating new markers or receipts; after an uncertain outcome on those commands, inspect live printer state (`status`, `files list`, or `light status`) to confirm what took effect.
 - No mutating command retries automatically. If the network drops or the firmware replies unexpectedly after a request has been sent, the CLI reports an explicit uncertain outcome (`start_uncertain`, `control_uncertain_no_retry`, or `delete_uncertain_no_retry`), preserves safe partial evidence inside `result`, and requires fresh inspection before taking another step.
 
 Exit codes follow a fixed automation contract:
@@ -105,8 +105,11 @@ Exit codes follow a fixed automation contract:
 
 Once a print starts, tracking progress and checking the physical build plate stay local:
 
-```sh title="Watch progress, switch the chamber LED, capture a frame, and extract a preview"
+```sh title="Watch progress in one terminal while running light, snapshot, and preview in another"
+# Terminal 1: stream progress continuously until completion or timeout
 kobra-lan --printer bench print watch
+
+# Terminal 2 (concurrently): switch the chamber LED, capture a frame, and extract the active preview
 kobra-lan --printer bench light on
 kobra-lan --printer bench camera snapshot --output /tmp/bed.jpg --overwrite
 kobra-lan --printer bench files preview --active --output /tmp/plate.png --overwrite
@@ -154,7 +157,9 @@ uv run --no-build python -m unittest discover -s tests
 
 Development and CI dependencies are hash-locked in `uv.lock` and `requirements-runtime.txt`, and `scripts/check_python.py` tests archive installation outside the checkout using `--no-index --require-hashes --only-binary=:all:`. For Linux hosts, the GitHub release workflow builds a `.deb` package with `SHA256SUMS` and publishes assets only after disposable Debian 13 and Ubuntu 24.04 (`amd64`) containers pass install, upgrade, remove, and purge checks.
 
-```sh title="Verify and install a published .deb package"
+The latest published `.deb` release (`0.7.0`) predates `light`, `files preview`, firmware `2.0.2.8` qualification, and `--experimental-model`. To use every feature documented on this page before the next packaged release, run `./kobra-lan` directly from a `main` checkout (commit `bb287c7` or later).
+
+```sh title="Verify and install the published .deb package (0.7.0 baseline)"
 sha256sum --check SHA256SUMS
 sudo apt install ./kobra-lan-cli_0.7.0-1_all.deb
 kobra-lan --version
