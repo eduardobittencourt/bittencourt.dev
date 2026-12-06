@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 288" role="img" aria-label="Local LAN architecture connecting an AI agent or human operator, headless Anycubic Slicer Next CLI, kobra-lan CLI, and an Anycubic Kobra X printer over four local protocols">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #ffffff; stroke: #111111; stroke-width: 1.25; }
+    .box-subtle { fill: #f6f6f6; stroke: #111111; stroke-width: 1.25; }
+    .line { stroke: #111111; stroke-width: 1.25; fill: none; }
+    .dashed { stroke: #666666; stroke-width: 1.1; stroke-dasharray: 4 3; fill: none; }
+    .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 600; fill: #111111; }
+    .sub { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #555555; }
+    .arrow { fill: #111111; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f0f0f; }
+      .box { fill: #0f0f0f; stroke: #ededed; }
+      .box-subtle { fill: #181818; stroke: #ededed; }
+      .line { stroke: #ededed; }
+      .dashed { stroke: #8a8a8a; }
+      .title { fill: #ededed; }
+      .sub { fill: #a3a3a3; }
+      .arrow { fill: #ededed; }
+    }
+  </style>
+
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 8 5 L 1 8 z" class="arrow" />
+    </marker>
+  </defs>
+
+  <rect width="680" height="288" class="bg" />
+
+  <!-- Left column: Operator / Agent + Headless Slicer -->
+  <rect x="14" y="24" width="154" height="72" rx="3" class="box" />
+  <text x="91" y="50" text-anchor="middle" class="title">Human / AI Agent</text>
+  <text x="91" y="68" text-anchor="middle" class="sub">text or --json v1</text>
+  <text x="91" y="83" text-anchor="middle" class="sub">plan_sha256 + --execute</text>
+
+  <rect x="14" y="132" width="154" height="72" rx="3" class="box" />
+  <text x="91" y="158" text-anchor="middle" class="title">AnycubicSlicerNext</text>
+  <text x="91" y="176" text-anchor="middle" class="sub">headless CLI</text>
+  <text x="91" y="191" text-anchor="middle" class="sub">3MF/STL → .gcode</text>
+
+  <!-- Arrow from Operator/Agent to Slicer -->
+  <line x1="91" y1="96" x2="91" y2="130" class="line" marker-end="url(#ah)" />
+  <text x="118" y="117" text-anchor="middle" class="sub">slice</text>
+
+  <!-- Center: kobra-lan CLI -->
+  <rect x="216" y="24" width="170" height="180" rx="3" class="box-subtle" />
+  <text x="301" y="50" text-anchor="middle" class="title">kobra-lan CLI</text>
+  <text x="301" y="70" text-anchor="middle" class="sub">gcode inspect</text>
+  <text x="301" y="86" text-anchor="middle" class="sub">slots list · status</text>
+  <text x="301" y="102" text-anchor="middle" class="sub">files upload · preview</text>
+  <text x="301" y="118" text-anchor="middle" class="sub">print plan → start</text>
+  <text x="301" y="134" text-anchor="middle" class="sub">print watch · control</text>
+  <text x="301" y="150" text-anchor="middle" class="sub">light · camera snapshot</text>
+  <text x="301" y="174" text-anchor="middle" class="sub">Python 3.11+ · no daemon</text>
+  <text x="301" y="190" text-anchor="middle" class="sub">byte-preserving upload</text>
+
+  <!-- Local state box below CLI -->
+  <rect x="216" y="226" width="170" height="44" rx="3" class="box" />
+  <text x="301" y="245" text-anchor="middle" class="title">Local state &amp; pins</text>
+  <text x="301" y="261" text-anchor="middle" class="sub">0600 PEM · .device.lock</text>
+
+  <!-- Arrows from Left to Center -->
+  <line x1="168" y1="60" x2="214" y2="60" class="line" marker-start="url(#ah)" marker-end="url(#ah)" />
+  <line x1="168" y1="168" x2="214" y2="168" class="line" marker-end="url(#ah)" />
+  <text x="191" y="160" text-anchor="middle" class="sub">.gcode</text>
+
+  <!-- Arrow from Center to Local state -->
+  <line x1="301" y1="204" x2="301" y2="224" class="dashed" marker-start="url(#ah)" marker-end="url(#ah)" />
+
+  <!-- Right: Anycubic Kobra X (LAN Mode) -->
+  <rect x="522" y="24" width="144" height="180" rx="3" class="box" />
+  <text x="594" y="50" text-anchor="middle" class="title">Anycubic Kobra X</text>
+  <text x="594" y="68" text-anchor="middle" class="sub">LAN Mode · ID 20030</text>
+  <text x="594" y="84" text-anchor="middle" class="sub">FW 2.0.2.2 / 2.0.2.8</text>
+  <text x="594" y="110" text-anchor="middle" class="sub">4-slot onboard box</text>
+  <text x="594" y="126" text-anchor="middle" class="sub">chamber LED (type 3)</text>
+  <text x="594" y="142" text-anchor="middle" class="sub">720p LAN camera</text>
+  <text x="594" y="168" text-anchor="middle" class="sub">local storage</text>
+  <text x="594" y="184" text-anchor="middle" class="sub">no cloud required</text>
+
+  <!-- Four LAN protocol arrows between Center and Printer -->
+  <line x1="386" y1="54" x2="520" y2="54" class="dashed" marker-start="url(#ah)" marker-end="url(#ah)" />
+  <text x="453" y="47" text-anchor="middle" class="sub">UDP 1900 · SSDP</text>
+
+  <line x1="386" y1="94" x2="520" y2="94" class="line" marker-start="url(#ah)" marker-end="url(#ah)" />
+  <text x="453" y="87" text-anchor="middle" class="sub">TCP 18910 · HTTP</text>
+
+  <line x1="386" y1="134" x2="520" y2="134" class="line" marker-start="url(#ah)" marker-end="url(#ah)" />
+  <text x="453" y="127" text-anchor="middle" class="sub">TCP 9883 · MQTT/TLS</text>
+
+  <line x1="520" y1="174" x2="388" y2="174" class="line" marker-end="url(#ah)" />
+  <text x="453" y="167" text-anchor="middle" class="sub">TCP 18088 · FLV</text>
+
+  <!-- Note below right -->
+  <text x="594" y="238" text-anchor="middle" class="sub">No KX-Bridge, Moonraker,</text>
+  <text x="594" y="253" text-anchor="middle" class="sub">desktop GUI, or HA needed</text>
+</svg>
