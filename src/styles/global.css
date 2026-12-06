@@ -92,6 +92,7 @@ body {
 .container {
   width: 100%;
   max-width: var(--measure);
+  min-width: 0;
   margin: 0 auto;
 }
 
@@ -392,6 +393,10 @@ hr {
 }
 
 /* Prose content */
+.prose {
+  overflow-wrap: break-word;
+}
+
 .prose ul,
 .prose ol {
   margin: 0 0 1.25rem;
@@ -412,6 +417,10 @@ hr {
   background: var(--bg-subtle);
   padding: 0.12em 0.35em;
   border-radius: 3px;
+  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
 .prose pre code {
@@ -419,6 +428,13 @@ hr {
   padding: 0;
   border-radius: 0;
   font-size: inherit;
+  overflow-wrap: normal;
+  box-decoration-break: slice;
+  -webkit-box-decoration-break: slice;
+}
+
+.prose table code {
+  overflow-wrap: break-word;
 }
 
 .prose .expressive-code {
@@ -495,11 +511,12 @@ hr {
   margin: 0;
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
 }
 
 .updates-list li {
   display: grid;
-  grid-template-columns: 7.25rem 1fr;
+  grid-template-columns: 7.25rem minmax(0, 1fr);
   gap: 0.75rem;
   padding: 0.35rem 0;
   color: var(--fg-muted);
@@ -513,7 +530,7 @@ hr {
 
 @media (max-width: 520px) {
   .updates-list li {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.1rem;
     padding: 0.5rem 0;
   }
