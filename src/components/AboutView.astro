@@ -1,0 +1,78 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { PROFILE } from "../data/profile";
+import { UI, aboutPath, formatYearMonth, type Locale } from "../lib/i18n";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = UI[locale];
+---
+
+<BaseLayout
+  title={t.about.pageTitle}
+  description={PROFILE.intro[locale]}
+  locale={locale}
+  alternateEnPath={aboutPath("en")}
+  alternatePtPath={aboutPath("pt")}
+  currentSection="about"
+>
+  <h1>{t.about.heading}</h1>
+  <p>{PROFILE.intro[locale]}</p>
+  <p>{PROFILE.homelabNote[locale]}</p>
+
+  <h2>{t.about.experienceTitle}</h2>
+  <ul class="role-list">
+    {
+      PROFILE.roles.map((role) => {
+        const start = formatYearMonth(role.start, locale);
+        const end = role.end
+          ? formatYearMonth(role.end, locale)
+          : t.about.present;
+        return (
+          <li class="role-item">
+            <div class="role-head">
+              <span class="role-title">
+                {role.title[locale]} · {role.company}
+              </span>
+              <span class="role-period">
+                {start} – {end}
+              </span>
+            </div>
+            <p class="role-summary">{role.summary[locale]}</p>
+          </li>
+        );
+      })
+    }
+  </ul>
+
+  <h2>{t.about.selectedWorkTitle}</h2>
+  <ul class="work-list">
+    {
+      PROFILE.selectedWork.map((work) => (
+        <li class="work-item">
+          <div class="work-head">
+            <span class="work-name">
+              {work.url ? <a href={work.url}>{work.name}</a> : work.name}
+            </span>
+            <span class="work-year">{work.year}</span>
+          </div>
+          <p class="work-summary">{work.summary[locale]}</p>
+        </li>
+      ))
+    }
+  </ul>
+
+  <h2>{t.about.contactTitle}</h2>
+  <ul class="contact-list">
+    {
+      PROFILE.contacts.map((contact) => (
+        <li>
+          <a href={contact.href}>{contact.label}</a>
+        </li>
+      ))
+    }
+  </ul>
+</BaseLayout>

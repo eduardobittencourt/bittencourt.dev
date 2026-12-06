@@ -1,0 +1,137 @@
+---
+import "../styles/global.css";
+import {
+  UI,
+  aboutPath,
+  homePath,
+  rssPath,
+  type Locale,
+} from "../lib/i18n";
+
+interface Props {
+  title: string;
+  description?: string;
+  locale: Locale;
+  alternateEnPath?: string;
+  alternatePtPath?: string;
+  currentSection: "projects" | "about";
+  ogType?: "website" | "article";
+}
+
+const {
+  title,
+  description,
+  locale,
+  alternateEnPath,
+  alternatePtPath,
+  currentSection,
+  ogType = "website",
+} = Astro.props;
+
+const t = UI[locale];
+const pageDescription = description ?? t.siteDescription;
+const htmlLang = locale === "en" ? "en" : "pt-BR";
+const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
+const enUrl = alternateEnPath ? new URL(alternateEnPath, Astro.site) : undefined;
+const ptUrl = alternatePtPath ? new URL(alternatePtPath, Astro.site) : undefined;
+const defaultUrl = enUrl ?? ptUrl;
+const switchEnPath = alternateEnPath ?? homePath("en");
+const switchPtPath = alternatePtPath ?? homePath("pt");
+const fullTitle =
+  title === "Eduardo Bittencourt"
+    ? "bittencourt.dev — Eduardo Bittencourt"
+    : `${title} — bittencourt.dev`;
+---
+
+<!doctype html>
+<html lang={htmlLang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={pageDescription} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href={canonicalUrl} />
+    {enUrl && <link rel="alternate" hreflang="en" href={enUrl} />}
+    {ptUrl && <link rel="alternate" hreflang="pt-BR" href={ptUrl} />}
+    {defaultUrl && <link rel="alternate" hreflang="x-default" href={defaultUrl} />}
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={`bittencourt.dev (${locale.toUpperCase()})`}
+      href={new URL(rssPath(locale), Astro.site)}
+    />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={pageDescription} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:site_name" content="bittencourt.dev" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={pageDescription} />
+  </head>
+  <body>
+    <a class="skip-link" href="#content">
+      {locale === "en" ? "Skip to content" : "Ir para o conteúdo"}
+    </a>
+
+    <header class="site-header container">
+      <nav class="site-nav" aria-label={t.nav.primaryAria}>
+        <a class="site-brand" href={homePath(locale)}>bittencourt.dev</a>
+        <div class="site-nav-links">
+          <a
+            href={homePath(locale)}
+            aria-current={currentSection === "projects" ? "page" : undefined}
+          >
+            {t.nav.projects}
+          </a>
+          <a
+            href={aboutPath(locale)}
+            aria-current={currentSection === "about" ? "page" : undefined}
+          >
+            {t.nav.about}
+          </a>
+          <span class="lang-switch" aria-label={t.nav.languageAria}>
+            {
+              locale === "en" ? (
+                <>
+                  <span class="lang-active" aria-current="true">
+                    EN
+                  </span>
+                  <span aria-hidden="true">/</span>
+                  <a href={switchPtPath} hreflang="pt-BR">
+                    PT
+                  </a>
+                </>
+              ) : (
+                <>
+                  <a href={switchEnPath} hreflang="en">
+                    EN
+                  </a>
+                  <span aria-hidden="true">/</span>
+                  <span class="lang-active" aria-current="true">
+                    PT
+                  </span>
+                </>
+              )
+            }
+          </span>
+        </div>
+      </nav>
+    </header>
+
+    <main id="content" class="container">
+      <slot />
+    </main>
+
+    <footer class="site-footer container">
+      <div class="site-footer-inner">
+        <span>Eduardo Bittencourt</span>
+        <div class="site-footer-links">
+          <a href="https://github.com/eduardobittencourt">GitHub</a>
+          <a href={rssPath(locale)}>{t.nav.rss}</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

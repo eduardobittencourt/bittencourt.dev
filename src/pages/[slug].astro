@@ -1,0 +1,34 @@
+---
+import { getCollection } from "astro:content";
+import ProjectView from "../components/ProjectView.astro";
+import { parseProjectId } from "../lib/i18n";
+
+export async function getStaticPaths() {
+  const all = await getCollection("projects", ({ data }) => !data.draft);
+  const ptSlugs = new Set(
+    all
+      .map((entry) => parseProjectId(entry.id))
+      .filter((parsed) => parsed.locale === "pt")
+      .map((parsed) => parsed.slug),
+  );
+
+  return all
+    .filter((entry) => parseProjectId(entry.id).locale === "en")
+    .map((entry) => {
+      const { slug } = parseProjectId(entry.id);
+      return {
+        params: { slug },
+        props: { entry, slug, hasOtherLocale: ptSlugs.has(slug) },
+      };
+    });
+}
+
+const { entry, slug, hasOtherLocale } = Astro.props;
+---
+
+<ProjectView
+  entry={entry}
+  slug={slug}
+  locale="en"
+  hasOtherLocale={hasOtherLocale}
+/>
