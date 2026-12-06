@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 320" role="img" aria-label="Architecture of the Motorola Nursery Home Assistant integration showing local MagicP2P video on TCP 77, default cloud setup and telemetry on TLS ports 3388 and 2288, and optional incoming LAN telemetry on TCP 2278 over F3">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #ffffff; stroke: #111111; stroke-width: 1.25; }
+    .box-subtle { fill: #f6f6f6; stroke: #111111; stroke-width: 1.25; }
+    .line { stroke: #111111; stroke-width: 1.25; fill: none; }
+    .dashed { stroke: #666666; stroke-width: 1.1; stroke-dasharray: 4 3; fill: none; }
+    .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 600; fill: #111111; }
+    .sub { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #555555; }
+    .arrow { fill: #111111; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f0f0f; }
+      .box { fill: #0f0f0f; stroke: #ededed; }
+      .box-subtle { fill: #181818; stroke: #ededed; }
+      .line { stroke: #ededed; }
+      .dashed { stroke: #8a8a8a; }
+      .title { fill: #ededed; }
+      .sub { fill: #a3a3a3; }
+      .arrow { fill: #ededed; }
+    }
+  </style>
+
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 8 5 L 1 8 z" class="arrow" />
+    </marker>
+  </defs>
+
+  <rect width="680" height="320" class="bg" />
+
+  <!-- Left: Motorola Camera -->
+  <rect x="14" y="22" width="146" height="246" rx="3" class="box" />
+  <text x="87" y="48" text-anchor="middle" class="title">Motorola Camera</text>
+  <text x="87" y="66" text-anchor="middle" class="sub">VM65 · PIP1610 · VM85</text>
+
+  <text x="87" y="100" text-anchor="middle" class="sub">TCP 77 → RTSP 6667</text>
+  <text x="87" y="115" text-anchor="middle" class="sub">H.264 + PCMA audio</text>
+  <text x="87" y="130" text-anchor="middle" class="sub">local LAN tunnel</text>
+
+  <text x="87" y="188" text-anchor="middle" class="sub">out TCP 2278 (F3)</text>
+  <text x="87" y="203" text-anchor="middle" class="sub">X25519 + NaCl Box</text>
+  <text x="87" y="218" text-anchor="middle" class="sub">sensors · controls</text>
+  <text x="87" y="233" text-anchor="middle" class="sub">motion · sound</text>
+
+  <!-- Center: Home Assistant -->
+  <rect x="268" y="22" width="186" height="246" rx="3" class="box-subtle" />
+  <text x="361" y="45" text-anchor="middle" class="title">Home Assistant</text>
+
+  <!-- Inner box A: Local video path -->
+  <rect x="280" y="60" width="162" height="86" rx="3" class="box" />
+  <text x="361" y="80" text-anchor="middle" class="title">Local video path</text>
+  <text x="361" y="98" text-anchor="middle" class="sub">RtspBridge (127.0.0.1)</text>
+  <text x="361" y="113" text-anchor="middle" class="sub">FfmpegRelay (H.264 copy</text>
+  <text x="361" y="128" text-anchor="middle" class="sub">+ PCMA → AAC) → Stream</text>
+
+  <!-- Inner box B: Telemetry & controls -->
+  <rect x="280" y="160" width="162" height="96" rx="3" class="box" />
+  <text x="361" y="180" text-anchor="middle" class="title">Telemetry &amp; controls</text>
+  <text x="361" y="198" text-anchor="middle" class="sub">60s poll · push events</text>
+  <text x="361" y="213" text-anchor="middle" class="sub">allowlisted settings</text>
+  <text x="361" y="228" text-anchor="middle" class="sub">lullabies · F3 server</text>
+  <text x="361" y="243" text-anchor="middle" class="sub">9 entity platforms</text>
+
+  <!-- Right: 5GenCare Cloud -->
+  <rect x="544" y="22" width="122" height="246" rx="3" class="box" />
+  <text x="605" y="46" text-anchor="middle" class="title">5GenCare Cloud</text>
+  <text x="605" y="64" text-anchor="middle" class="sub">*.moto.</text>
+  <text x="605" y="77" text-anchor="middle" class="sub">5gencare.com</text>
+
+  <text x="605" y="106" text-anchor="middle" class="sub">OTP email login</text>
+  <text x="605" y="121" text-anchor="middle" class="sub">session rotation</text>
+  <text x="605" y="136" text-anchor="middle" class="sub">device list</text>
+
+  <text x="605" y="188" text-anchor="middle" class="sub">default readings</text>
+  <text x="605" y="203" text-anchor="middle" class="sub">controls · push</text>
+  <text x="605" y="218" text-anchor="middle" class="sub">motion / sound</text>
+
+  <!-- Camera <-> HA local video arrow -->
+  <line x1="160" y1="103" x2="278" y2="103" class="line" marker-start="url(#ah)" marker-end="url(#ah)" />
+  <text x="214" y="84" text-anchor="middle" class="sub">TCP 77</text>
+  <text x="214" y="96" text-anchor="middle" class="sub">MagicP2P</text>
+  <text x="214" y="117" text-anchor="middle" class="sub">always local</text>
+
+  <!-- Camera -> HA incoming LAN arrow -->
+  <line x1="160" y1="208" x2="278" y2="208" class="dashed" marker-end="url(#ah)" />
+  <text x="214" y="189" text-anchor="middle" class="sub">TCP 2278 · F3</text>
+  <text x="214" y="201" text-anchor="middle" class="sub">opt. router DNAT</text>
+  <text x="214" y="222" text-anchor="middle" class="sub">no cloud fallback</text>
+
+  <!-- HA <-> Cloud setup arrow -->
+  <line x1="454" y1="103" x2="542" y2="103" class="dashed" marker-start="url(#ah)" marker-end="url(#ah)" />
+  <text x="499" y="84" text-anchor="middle" class="sub">TCP 3388</text>
+  <text x="499" y="96" text-anchor="middle" class="sub">TLS setup</text>
+
+  <!-- HA <-> Cloud default telemetry arrow -->
+  <line x1="444" y1="208" x2="542" y2="208" class="dashed" marker-start="url(#ah)" marker-end="url(#ah)" />
+  <text x="499" y="189" text-anchor="middle" class="sub">TCP 2288</text>
+  <text x="499" y="201" text-anchor="middle" class="sub">TLS default</text>
+  <text x="499" y="222" text-anchor="middle" class="sub">off in F3 mode</text>
+
+  <!-- Footer notes -->
+  <text x="234" y="292" text-anchor="middle" class="sub">Video and telemetry run independently;</text>
+  <text x="234" y="307" text-anchor="middle" class="sub">cloud outages keep local video playing</text>
+  <text x="605" y="292" text-anchor="middle" class="sub">No video via cloud</text>
+  <text x="605" y="307" text-anchor="middle" class="sub">Bypassed in F3 mode</text>
+</svg>
