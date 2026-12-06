@@ -1,0 +1,120 @@
+---
+import { getCollection } from "astro:content";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import {
+  UI,
+  aboutPath,
+  disciplineLabel,
+  formatDate,
+  homePath,
+  parseProjectId,
+  projectPath,
+  sortProjects,
+  type Locale,
+} from "../lib/i18n";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = UI[locale];
+
+const allEntries = await getCollection("projects", ({ id, data }) => {
+  const parsed = parseProjectId(id);
+  return parsed.locale === locale && !data.draft;
+});
+
+const projects = sortProjects(allEntries);
+
+const disciplines = Array.from(
+  new Set(projects.flatMap((entry) => entry.data.disciplines)),
+);
+---
+
+<BaseLayout
+  title={t.home.title}
+  description={t.siteDescription}
+  locale={locale}
+  alternateEnPath={homePath("en")}
+  alternatePtPath={homePath("pt")}
+  currentSection="projects"
+>
+  <p class="home-bio">{t.home.bio}</p>
+  <p class="home-sub">
+    <a href={aboutPath(locale)}>{t.home.aboutLink}</a>
+  </p>
+
+  {
+    projects.length > 1 && disciplines.length > 1 && (
+      <div class="filter-bar" role="group" aria-label="Filter by discipline">
+        <button class="filter-btn" type="button" data-filter="all" aria-pressed="true">
+          {t.home.allFilter}
+        </button>
+        {disciplines.map((tag) => (
+          <button class="filter-btn" type="button" data-filter={tag} aria-pressed="false">
+            {disciplineLabel(tag, locale)}
+          </button>
+        ))}
+      </div>
+    )
+  }
+
+  {
+    projects.length === 0 ? (
+      <p>{t.home.empty}</p>
+    ) : (
+      <ul class="project-list" id="project-list">
+        {projects.map((entry) => {
+          const { slug } = parseProjectId(entry.id);
+          const date = entry.data.updatedAt ?? entry.data.publishedAt;
+          const tagsText = entry.data.disciplines
+            .map((tag) => disciplineLabel(tag, locale))
+            .join(" · ");
+          const statusText = t.status[entry.data.status];
+
+          return (
+            <li
+              class="project-row"
+              data-disciplines={entry.data.disciplines.join(",")}
+            >
+              <div class="project-row-head">
+                <h2 class="project-row-title">
+                  <a href={projectPath(slug, locale)}>{entry.data.title}</a>
+                </h2>
+                <time class="project-row-date" datetime={date.toISOString()}>
+                  {formatDate(date, locale)}
+                </time>
+              </div>
+              <p class="project-row-summary">{entry.data.summary}</p>
+              <div class="project-row-meta">
+                {tagsText} · {statusText}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    )
+  }
+
+  {
+    projects.length > 1 && (
+      <script is:inline>
+        const buttons = document.querySelectorAll(".filter-btn");
+        const rows = document.querySelectorAll("#project-list .project-row");
+        buttons.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const active = btn.getAttribute("data-filter") || "all";
+            buttons.forEach((b) =>
+              b.setAttribute("aria-pressed", String(b === btn)),
+            );
+            rows.forEach((row) => {
+              const tags = (row.getAttribute("data-disciplines") || "").split(",");
+              row.hidden = active !== "all" && !tags.includes(active);
+            });
+          });
+        });
+      </script>
+    )
+  }
+</BaseLayout>

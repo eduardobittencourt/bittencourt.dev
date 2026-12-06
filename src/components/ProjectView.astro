@@ -1,0 +1,152 @@
+---
+import { render, type CollectionEntry } from "astro:content";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import {
+  UI,
+  disciplineLabel,
+  formatDate,
+  homePath,
+  projectPath,
+  type Locale,
+} from "../lib/i18n";
+
+interface Props {
+  entry: CollectionEntry<"projects">;
+  slug: string;
+  locale: Locale;
+  hasOtherLocale: boolean;
+}
+
+const { entry, slug, locale, hasOtherLocale } = Astro.props;
+const t = UI[locale];
+const { Content, headings } = await render(entry);
+
+const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const { title, summary, publishedAt, updatedAt, status, disciplines, repos, updates } =
+  entry.data;
+
+const sortedUpdates = [...updates].sort(
+  (a, b) => b.date.getTime() - a.date.getTime(),
+);
+
+const otherLocale: Locale = locale === "en" ? "pt" : "en";
+const alternateEnPath =
+  locale === "en" || hasOtherLocale ? projectPath(slug, "en") : homePath("en");
+const alternatePtPath =
+  locale === "pt" || hasOtherLocale ? projectPath(slug, "pt") : homePath("pt");
+---
+
+<BaseLayout
+  title={title}
+  description={summary}
+  locale={locale}
+  alternateEnPath={alternateEnPath}
+  alternatePtPath={alternatePtPath}
+  currentSection="projects"
+  ogType="article"
+>
+  <article>
+    <header>
+      <h1>{title}</h1>
+      <p class="guide-summary">{summary}</p>
+
+      <div class="guide-meta">
+        <span>
+          <strong>{t.status[status]}</strong>
+        </span>
+        <span>
+          {
+            updatedAt ? (
+              <>
+                {t.project.updatedLabel}{" "}
+                <time datetime={updatedAt.toISOString()}>
+                  {formatDate(updatedAt, locale)}
+                </time>
+              </>
+            ) : (
+              <>
+                {t.project.publishedLabel}{" "}
+                <time datetime={publishedAt.toISOString()}>
+                  {formatDate(publishedAt, locale)}
+                </time>
+              </>
+            )
+          }
+        </span>
+        <span>
+          {disciplines.map((tag) => disciplineLabel(tag, locale)).join(", ")}
+        </span>
+        {
+          repos.length > 0 && (
+            <span>
+              {repos.map((repo, index) => (
+                <>
+                  {index > 0 && ", "}
+                  {repo.url ? (
+                    <a href={repo.url}>{repo.label}</a>
+                  ) : (
+                    <span>
+                      {repo.label} ({t.project.plannedRepoNote})
+                    </span>
+                  )}
+                </>
+              ))}
+            </span>
+          )
+        }
+      </div>
+    </header>
+
+    {
+      tocHeadings.length >= 2 && (
+        <details class="toc">
+          <summary>{t.project.tocTitle}</summary>
+          <ol>
+            {tocHeadings.map((heading) => (
+              <li class={heading.depth === 3 ? "toc-sub" : undefined}>
+                <a href={`#${heading.slug}`}>{heading.text}</a>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )
+    }
+
+    <div class="prose">
+      <Content />
+    </div>
+
+    {
+      sortedUpdates.length > 0 && (
+        <section class="updates" aria-labelledby="updates-heading">
+          <h2 id="updates-heading">{t.project.updatesTitle}</h2>
+          <ul class="updates-list">
+            {sortedUpdates.map((item) => {
+              const iso = item.date.toISOString().slice(0, 10);
+              return (
+                <li>
+                  <time datetime={iso}>{iso}</time>
+                  <span>{item.note}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )
+    }
+
+    <nav class="guide-footer-nav" aria-label="Guide navigation">
+      <a href={homePath(locale)}>&larr; {t.project.backToProjects}</a>
+      {
+        hasOtherLocale && (
+          <a
+            href={projectPath(slug, otherLocale)}
+            hreflang={otherLocale === "en" ? "en" : "pt-BR"}
+          >
+            {t.project.otherLangNotice}
+          </a>
+        )
+      }
+    </nav>
+  </article>
+</BaseLayout>
