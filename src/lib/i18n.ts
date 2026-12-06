@@ -8,7 +8,7 @@ export const LOCALES: readonly Locale[] = ["en", "pt"] as const;
 export const UI = {
   en: {
     siteDescription:
-      "Living engineering notes and build guides by Eduardo Bittencourt — home automation, embedded hardware, 3D-printed parts, and protocol reverse engineering.",
+      "Engineering notes and build guides by Eduardo Bittencourt on home automation, embedded hardware, 3D-printed parts, and protocol reverse engineering.",
     nav: {
       projects: "Projects",
       about: "About",
@@ -16,7 +16,7 @@ export const UI = {
     },
     home: {
       title: "Eduardo Bittencourt",
-      bio: "Software engineer building home automation, embedded hardware, parametric 3D-printed parts, and local integrations. Each page below is a living build guide updated as the project evolves.",
+      bio: "I'm a software engineer documenting home automation, embedded hardware, parametric 3D-printed parts, and local integrations. I update each guide below as the work changes.",
       aboutLink: "Career & selected work",
       allFilter: "All",
       empty: "No guides published yet.",
@@ -27,17 +27,17 @@ export const UI = {
       publishedLabel: "Published",
       updatedLabel: "Updated",
       sourceLabel: "Source",
-      plannedRepoNote: "repo being consolidated",
+      plannedRepoNote: "repo being prepared",
       tocTitle: "On this page",
       updatesTitle: "Updates",
       backToProjects: "All projects",
-      otherLangNotice: "Also available in Portuguese",
+      otherLangNotice: "Ler em português",
     },
     about: {
       pageTitle: "About",
       heading: "About",
       experienceTitle: "Experience",
-      selectedWorkTitle: "Selected independent work",
+      selectedWorkTitle: "Independent work",
       contactTitle: "Contact",
       present: "Present",
     },
@@ -61,7 +61,7 @@ export const UI = {
   },
   pt: {
     siteDescription:
-      "Guias vivos de engenharia por Eduardo Bittencourt — automação residencial, hardware embarcado, peças impressas em 3D e engenharia reversa de protocolos.",
+      "Notas e guias de engenharia de Eduardo Bittencourt sobre automação residencial, hardware embarcado, peças impressas em 3D e engenharia reversa de protocolos.",
     nav: {
       projects: "Projetos",
       about: "Sobre",
@@ -69,22 +69,22 @@ export const UI = {
     },
     home: {
       title: "Eduardo Bittencourt",
-      bio: "Engenheiro de software construindo automação residencial, hardware embarcado, peças paramétricas em 3D e integrações locais. Cada página abaixo é um guia vivo atualizado conforme o projeto evolui.",
-      aboutLink: "Trajetória e trabalhos",
+      bio: "Sou engenheiro de software e documento aqui projetos de automação residencial, hardware embarcado, peças paramétricas em 3D e integrações locais. Atualizo cada guia conforme o projeto avança.",
+      aboutLink: "Carreira e projetos",
       allFilter: "Todos",
       empty: "Nenhum guia publicado ainda.",
       updatedPrefix: "Atualizado em",
     },
     project: {
       statusLabel: "Status",
-      publishedLabel: "Publicado",
-      updatedLabel: "Atualizado",
+      publishedLabel: "Publicado em",
+      updatedLabel: "Atualizado em",
       sourceLabel: "Código",
       plannedRepoNote: "repositório em preparação",
       tocTitle: "Nesta página",
       updatesTitle: "Atualizações",
       backToProjects: "Todos os projetos",
-      otherLangNotice: "Also available in English",
+      otherLangNotice: "Read in English",
     },
     about: {
       pageTitle: "Sobre",
@@ -96,7 +96,7 @@ export const UI = {
     },
     status: {
       "in-use": "Em uso",
-      "in-progress": "Em evolução",
+      "in-progress": "Em andamento",
       lab: "Laboratório",
       archived: "Arquivado",
     },

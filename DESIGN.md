@@ -1,14 +1,15 @@
-# Design System — bittencourt.dev
+# bittencourt.dev design system
 
-Surface mode: **Read** (long-form technical guides and project index).
+Surface mode: Read (long-form technical guides and project index). Tokens and rules live in `src/styles/global.css`.
 
 ## Direction
 
-Ultra-spartan black-on-white technical notebook. Zero visual ornament, zero shadows, zero card containers. Hierarchy comes strictly from type size, weight, whitespace, hairline rules, and underlined links.
+An ultra-spartan, black-on-white technical notebook with no shadows, card containers, or visual ornament. Hierarchy comes from type size, weight, whitespace, hairline rules, and underlined links.
 
-## Palette & Tokens
+## Palette and tokens
 
 Light mode (default):
+
 - `--bg: #ffffff`
 - `--bg-subtle: #f6f6f6` (code blocks, inline code)
 - `--fg: #111111` (primary ink, >18:1 contrast)
@@ -20,6 +21,7 @@ Light mode (default):
 - `--selection-bg: #111111` / `--selection-fg: #ffffff`
 
 Dark mode (`@media (prefers-color-scheme: dark)`):
+
 - `--bg: #0f0f0f`
 - `--bg-subtle: #181818`
 - `--fg: #ededed`
@@ -32,14 +34,14 @@ Dark mode (`@media (prefers-color-scheme: dark)`):
 
 ## Typography
 
-- **Body & headings:** system sans stack (`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`) for instant load and familiar native legibility.
-- **Code & tabular values:** system monospace (`ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`).
-- **Measure:** `68ch` max reading column (`~680px`).
-- **Rhythm:** `1rem` (16px) body at `1.68` line-height; headings use `text-wrap: balance` and have noticeably more top margin than bottom margin.
-- **Numerals:** `font-variant-numeric: tabular-nums` on dates, tables, and changelog rows.
+- Body and headings use the system sans stack (`--font-sans`: `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`) so text loads immediately with no web font download.
+- Code and monospace values use `--font-mono` (`ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace`).
+- The reading column caps at `--measure: 68ch` (`~680px`).
+- Body text is `16px` (`1rem`) with `1.68` line-height. Headings use `text-wrap: balance` and have more top margin than bottom margin.
+- Dates, tables, and changelog rows use `font-variant-numeric: tabular-nums`.
 
-## Browser Surfaces
+## Browser surfaces
 
-- Custom `::selection` inverting foreground/background.
-- Crisp `2px solid var(--fg)` `:focus-visible` outlines with `3px` offset.
-- Consistent `text-underline-offset: 3px` and `text-decoration-thickness: 1px` on links.
+- `::selection` inverts foreground and background via `--selection-bg` and `--selection-fg`.
+- `:focus-visible` uses a `2px solid var(--fg)` outline with `3px` offset.
+- Links use `text-underline-offset: 3px` and `text-decoration-thickness: 1px`.

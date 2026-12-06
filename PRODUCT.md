@@ -8,41 +8,41 @@ web
 
 ## Stack
 
-Astro 5 (static output, deployed on Vercel), Markdown/MDX Content Collections with Zod validation, astro-expressive-code, plain CSS with custom properties, zero client-side framework runtime.
+Astro 5 with static output deployed on Vercel, Markdown and MDX Content Collections with Zod validation, `astro-expressive-code`, and plain CSS with custom properties. No client-side framework runtime.
 
 ## Users
 
-- **Primary — Builders and engineers:** makers, Home Assistant users, and developers landing from GitHub, forums, or search who want a complete, reproducible guide spanning hardware, firmware, 3D-printed enclosures, and automation.
-- **Primary — Future Eduardo:** technical reference and living documentation of his own homelab projects, updated as hardware and firmware evolve.
-- **Secondary — Technical recruiters and hiring managers:** engineers or recruiters checking Eduardo's background, engineering craft, and career timeline via `/about` (`/pt/sobre`).
+- Primary (builders and engineers): makers, Home Assistant users, and developers arriving from GitHub, forums, or search who want a reproducible guide covering hardware, firmware, 3D-printed enclosures, and automation.
+- Primary (future Eduardo): personal technical reference for his own homelab builds, kept current as hardware and firmware change.
+- Secondary (technical recruiters and hiring managers): engineers and recruiters reviewing Eduardo's background and career history on `/about` and `/pt/sobre`.
 
 ## Product Purpose
 
-Centralize multidisciplinary homelab and engineering projects in living build guides that stay accurate over time and link directly to their source repositories on GitHub, while keeping a concise professional bio and career summary accessible without overshadowing the content.
+Publish Eduardo's homelab and engineering projects as build guides that stay current over time and link straight to their GitHub repositories. A short bio and career summary sit on the about page without taking focus from the guides.
 
 ## Positioning
 
-Each project page is a living, multi-layer build guide (electronics, embedded firmware, parametric 3D printing, protocol analysis, Home Assistant integration) updated in place with a short changelog rather than a frozen blog post or a separate wiki.
+Each project page brings electronics, embedded firmware, parametric 3D printing, protocol analysis, and Home Assistant integration into one guide. Pages get updated in place with a short changelog at the bottom, instead of freezing like a dated blog post or living in a separate wiki.
 
 ## Operating Context
 
-- Authored in Markdown (`.md` by default; `.mdx` only when a post needs a custom component) in `src/content/projects/<slug>/{en,pt}.md`, co-located with shared images and diagrams.
-- Bilingual: English is the default locale (`/`, `/[slug]`, `/about`, `/rss.xml`); Portuguese is localized under `/pt` (`/pt`, `/pt/[slug]`, `/pt/sobre`, `/pt/rss.xml`).
-- Developed locally on the devbox (`corepack pnpm dev` on LAN port `4321`) and deployed statically to Vercel on `https://bittencourt.dev`.
+- Guides are written in Markdown (`.md` by default, `.mdx` only when a page needs a custom component) under `src/content/projects/<slug>/{en,pt}.md`, next to their shared images and diagrams.
+- The site is bilingual, with English at the root (`/`, `/[slug]`, `/about`, `/rss.xml`) and Portuguese under `/pt` (`/pt`, `/pt/[slug]`, `/pt/sobre`, `/pt/rss.xml`).
+- Local development runs on the devbox via `corepack pnpm dev` (LAN port `4321`), and production deploys statically to Vercel at `https://bittencourt.dev`.
 
 ## Capabilities and Constraints
 
-- Static HTML/CSS by default; minimal inline script only for progressive enhancement (e.g. home discipline filter).
-- Real hardware details, protocols, and test commands come directly from local project repositories; private home secrets, internal IPs, and MAC addresses stay out of public guides.
-- RSS feeds per locale and `hreflang` links between localized pages.
+- Pages ship static HTML and CSS by default, with small inline scripts only for progressive enhancement such as the discipline filter on the home page.
+- Hardware details, protocol notes, and test commands come directly from local project repositories. Private home secrets, internal IPs, and MAC addresses stay out of public guides.
+- Each locale has its own RSS feed, and localized pages link to each other with `hreflang`.
 
 ## Brand Commitments
 
-- Minimalist, content-first black-on-white aesthetic ("ultra-espartano"), direct to the point, with automatic dark mode via `prefers-color-scheme`.
+Black-on-white layout ("ultra-espartano"), direct copy, and automatic dark mode via `prefers-color-scheme`.
 
 ## Product Principles
 
-1. **Content over chrome:** typography, reading rhythm, code blocks, and tables carry the page; no decorative cards, gradients, or animation noise.
-2. **Living truth:** update the main text in place when a project evolves and log changes concisely at the bottom.
-3. **Single source per project:** prose and diagrams live in the guide; executable firmware, YAML, tests, and CAD files live in linked GitHub repositories.
-4. **Low friction to publish:** adding a project means creating one folder with `en.md`, `pt.md`, and local images.
+1. Let typography, spacing, code blocks, and tables carry the page instead of decorative cards, gradients, or animations.
+2. Edit the main text in place when a project changes, and append a short note to the changelog at the bottom.
+3. Keep prose and diagrams in the guide, and leave executable firmware, YAML, tests, and CAD files in the linked GitHub repositories.
+4. Publishing a new project should take one directory containing `en.md`, `pt.md`, and local images.
