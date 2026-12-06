@@ -12,7 +12,8 @@ disciplines:
   - home-assistant
 repos:
   - label: "standing-desk-esphome"
-    status: "planned"
+    url: "https://github.com/eduardobittencourt/standing-desk-esphome"
+    status: "public"
 updates:
   - date: 2026-11-29
     note: "Added the second office desk (Mesa Esquerda) sharing the exact same 7 C++ headers, with an independent flash preference key on ESPHome 2026.11.1."

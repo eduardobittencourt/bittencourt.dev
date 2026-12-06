@@ -12,7 +12,8 @@ disciplines:
   - home-assistant
 repos:
   - label: "standing-desk-esphome"
-    status: "planned"
+    url: "https://github.com/eduardobittencourt/standing-desk-esphome"
+    status: "public"
 updates:
   - date: 2026-11-29
     note: "Expandido para a segunda mesa do escritório (Mesa Esquerda) reutilizando exatamente os mesmos 7 cabeçalhos C++, com chave própria na flash em ESPHome 2026.11.1."
