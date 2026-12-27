@@ -161,17 +161,17 @@ The shared desk logic, UART bridges, `wifi`/`api`/`ota` safety hooks (`id: desk_
 
 ```yaml
 substitutions:
-  lock_pref_key: "0x4445534B"
+  lock_pref_key: "0x4445534C"
 
 packages:
   standing_desk: !include ../packages/standing-desk.yaml
 
 esphome:
-  name: standing-desk
-  friendly_name: Standing Desk
+  name: standing-desk-2
+  friendly_name: Standing Desk 2
 
 esp32:
   board: esp32dev
 ```
 
-Each per-desk file adds its own `logger` (`baud_rate: 0`), `!secret` credentials (`wifi`, `api`, and `ota` extending `desk_ota` via `!extend desk_ota`), and a distinct 32-bit `lock_pref_key` so Home Assistant entities and flash-stored lock states stay independent (keep an existing desk's `lock_pref_key` unchanged when migrating so it retains its saved lock state). From another ESPHome directory, replace the local `!include` with a pinned GitHub package reference (`github://eduardobittencourt/standing-desk-esphome/firmware/packages/standing-desk.yaml@<commit-or-tag>`), which pulls the shared YAML and all seven headers from the same revision.
+Give each additional desk a unique `esphome.name`, a distinguishable `friendly_name`, and its own 32-bit `lock_pref_key` (distinct from the default `"0x4445534B"`, while keeping an existing desk's key unchanged during migrations so it retains its saved lock state). Each per-desk file also adds `logger` (`baud_rate: 0`), its `!secret` `wifi` and `api` settings (plain dictionaries that merge key by key with the package), and an `ota` list entry extending only the package's OTA hook with `- id: !extend desk_ota`. From another ESPHome directory, replace the local `!include` with a pinned GitHub package reference (`github://eduardobittencourt/standing-desk-esphome/firmware/packages/standing-desk.yaml@<commit-or-tag>`), which pulls the shared YAML and all seven headers from the same revision.
