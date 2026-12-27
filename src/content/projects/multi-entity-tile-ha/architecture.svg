@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 340" role="img" aria-label="Architecture of Multi-Entity Tile in Home Assistant showing selective hass update filtering, deduplicated ConditionPool visibility and color observers, the hui-tile-card subclass renderer, and per-entity feature wrappers">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #ffffff; stroke: #111111; stroke-width: 1.25; }
+    .box-subtle { fill: #f6f6f6; stroke: #111111; stroke-width: 1.25; }
+    .line { stroke: #111111; stroke-width: 1.25; fill: none; }
+    .dashed { stroke: #666666; stroke-width: 1.1; stroke-dasharray: 4 3; fill: none; }
+    .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 600; fill: #111111; }
+    .sub { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #555555; }
+    .arrow { fill: #111111; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f0f0f; }
+      .box { fill: #0f0f0f; stroke: #ededed; }
+      .box-subtle { fill: #181818; stroke: #ededed; }
+      .line { stroke: #ededed; }
+      .dashed { stroke: #8a8a8a; }
+      .title { fill: #ededed; }
+      .sub { fill: #a3a3a3; }
+      .arrow { fill: #ededed; }
+    }
+  </style>
+
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 8 5 L 1 8 z" class="arrow" />
+    </marker>
+  </defs>
+
+  <rect width="680" height="340" class="bg" />
+
+  <!-- Left: Home Assistant frontend -->
+  <rect x="14" y="22" width="142" height="256" rx="3" class="box" />
+  <text x="85" y="46" text-anchor="middle" class="title">Home Assistant</text>
+  <text x="85" y="64" text-anchor="middle" class="sub">Lovelace frontend</text>
+
+  <text x="85" y="102" text-anchor="middle" class="sub">hass snapshots</text>
+  <text x="85" y="117" text-anchor="middle" class="sub">states · locale</text>
+  <text x="85" y="132" text-anchor="middle" class="sub">registries · user</text>
+
+  <text x="85" y="186" text-anchor="middle" class="sub">native primitives</text>
+  <text x="85" y="201" text-anchor="middle" class="sub">hui-tile-card</text>
+  <text x="85" y="216" text-anchor="middle" class="sub">hui-card mixin</text>
+  <text x="85" y="231" text-anchor="middle" class="sub">hui-card-feature</text>
+  <text x="85" y="246" text-anchor="middle" class="sub">state-display</text>
+
+  <!-- Center: MultiEntityTile host -->
+  <rect x="234" y="22" width="194" height="256" rx="3" class="box-subtle" />
+  <text x="331" y="45" text-anchor="middle" class="title">multi-entity-tile</text>
+
+  <!-- Inner box A: Selective hass filter -->
+  <rect x="246" y="58" width="170" height="92" rx="3" class="box" />
+  <text x="331" y="78" text-anchor="middle" class="title">Selective hass filter</text>
+  <text x="331" y="96" text-anchor="middle" class="sub">tracks visible entities</text>
+  <text x="331" y="111" text-anchor="middle" class="sub">+ value-filter IDs</text>
+  <text x="331" y="126" text-anchor="middle" class="sub">skips unrelated states</text>
+  <text x="331" y="141" text-anchor="middle" class="sub">and hidden controls</text>
+
+  <!-- Inner box B: ConditionPool -->
+  <rect x="246" y="164" width="170" height="102" rx="3" class="box" />
+  <text x="331" y="184" text-anchor="middle" class="title">ConditionPool</text>
+  <text x="331" y="202" text-anchor="middle" class="sub">multi-entity-tile-visibility</text>
+  <text x="331" y="217" text-anchor="middle" class="sub">deduped by [entity, rules]</text>
+  <text x="331" y="232" text-anchor="middle" class="sub">visibility + color_rules</text>
+  <text x="331" y="247" text-anchor="middle" class="sub">shared person/zone cache</text>
+
+  <!-- Right Top: Tile Renderer -->
+  <rect x="498" y="22" width="168" height="134" rx="3" class="box" />
+  <text x="582" y="45" text-anchor="middle" class="title">Tile renderer</text>
+  <text x="582" y="62" text-anchor="middle" class="sub">multi-entity-tile-renderer</text>
+  <text x="582" y="82" text-anchor="middle" class="sub">extends hui-tile-card</text>
+  <text x="582" y="97" text-anchor="middle" class="sub">_featureLayout 1..4 cols</text>
+  <text x="582" y="112" text-anchor="middle" class="sub">secondary state-display</text>
+  <text x="582" y="127" text-anchor="middle" class="sub">in-place refreshColors()</text>
+  <text x="582" y="142" text-anchor="middle" class="sub">setVisibleStates() slot</text>
+
+  <!-- Right Bottom: Feature Wrapper -->
+  <rect x="498" y="178" width="168" height="100" rx="3" class="box" />
+  <text x="582" y="200" text-anchor="middle" class="title">Feature wrapper</text>
+  <text x="582" y="217" text-anchor="middle" class="sub">multi-entity-tile-feature</text>
+  <text x="582" y="237" text-anchor="middle" class="sub">hui-card-feature context</text>
+  <text x="582" y="252" text-anchor="middle" class="sub">or ha-control-button</text>
+  <text x="582" y="267" text-anchor="middle" class="sub">pending action lock</text>
+
+  <!-- HA -> Selective filter -->
+  <line x1="156" y1="104" x2="244" y2="104" class="line" marker-end="url(#ah)" />
+  <text x="195" y="96" text-anchor="middle" class="sub">hass</text>
+
+  <!-- HA -> ConditionPool -->
+  <line x1="156" y1="215" x2="244" y2="215" class="line" marker-end="url(#ah)" />
+  <text x="195" y="207" text-anchor="middle" class="sub">tracked</text>
+  <text x="195" y="229" text-anchor="middle" class="sub">deps only</text>
+
+  <!-- Selective filter -> Renderer -->
+  <line x1="416" y1="90" x2="496" y2="90" class="line" marker-end="url(#ah)" />
+  <text x="456" y="76" text-anchor="middle" class="sub">filtered</text>
+  <text x="456" y="86" text-anchor="middle" class="sub">hass</text>
+
+  <!-- ConditionPool -> Renderer (in-place colors/states or remount) -->
+  <path d="M 416 196 L 456 196 L 456 130 L 496 130" class="dashed" marker-end="url(#ah)" />
+  <text x="456" y="156" text-anchor="middle" class="sub">colors</text>
+  <text x="456" y="168" text-anchor="middle" class="sub">or mask</text>
+
+  <!-- Renderer -> Feature wrapper -->
+  <line x1="582" y1="156" x2="582" y2="176" class="line" marker-end="url(#ah)" />
+
+  <!-- Footer notes -->
+  <text x="196" y="306" text-anchor="middle" class="sub">Zero runtime dependencies · ~24 KB gzip bundle</text>
+  <text x="196" y="321" text-anchor="middle" class="sub">No external network requests or card-mod templates</text>
+  <text x="530" y="306" text-anchor="middle" class="sub">Editor registers lazily via getConfigElement()</text>
+  <text x="530" y="321" text-anchor="middle" class="sub">Control mask changes remount + fire card-updated</text>
+</svg>
