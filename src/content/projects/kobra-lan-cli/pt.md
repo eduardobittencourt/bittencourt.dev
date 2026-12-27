@@ -2,7 +2,7 @@
 title: "Engenharia reversa e CLI LAN para a Anycubic Kobra X"
 summary: "Como mapeei os protocolos locais da Anycubic Kobra X (SSDP, bootstrap AES-128-CBC, MQTT 3.1.1 sobre mTLS e HTTP-FLV) e construí uma CLI Python sem daemon para scripts humanos e agentes de IA fatiarem, mapearem cores, imprimirem e inspecionarem a mesa localmente."
 publishedAt: 2026-10-07
-updatedAt: 2026-12-05
+updatedAt: 2026-12-22
 status: "in-use"
 disciplines:
   - 3d-printing
@@ -14,6 +14,10 @@ repos:
     url: "https://github.com/eduardobittencourt/kobra-lan-cli"
     status: "public"
 updates:
+  - date: 2026-12-22
+    note: "Qualificado o firmware 2.0.3.0 da Kobra X para operações somente leitura (doctor, status, slots list, light status, camera status/snapshot/pipe em modo direto, files list/info/preview e print watch em repouso), confirmando que armazenamento e Wi-Fi continuam push-only."
+  - date: 2026-12-07
+    note: "Qualificado o suporte nativo a Windows amd64 em CI offline via kobra_lan/fs.py, adicionados binários standalone --onefile via PyInstaller para cinco alvos desktop com publicação travada por 7 provas e preparada a versão 0.8.0 no código-fonte (v0.7.0 segue como a última tag publicada)."
   - date: 2026-12-05
     note: "Adicionado o tier experimental somente leitura (--experimental-model) para modelos da família LAN (20024 a 20029) e generalizado o slots list para caixa integrada, carretel único e ACE externo."
   - date: 2026-12-04
@@ -32,7 +36,7 @@ updates:
 
 Operar uma Anycubic Kobra X sem depender da nuvem costuma exigir a interface gráfica do slicer aberta ou uma ponte rodando em paralelo, como KX-Bridge, Moonraker ou Home Assistant. Eu queria uma CLI local que servisse para scripts no terminal e permitisse que agentes de IA conduzissem o ciclo inteiro de impressão na minha rede: fatiar em modo headless, consultar os filamentos carregados, mapear cores e materiais para os slots certos, subir o G-code sem alterar seus bytes, iniciar a impressão com as calibrações adequadas, acompanhar cada fase e inspecionar o resultado pela câmera.
 
-Como não existe SDK oficial para o modo LAN da Kobra X, construir o [kobra-lan-cli](https://github.com/eduardobittencourt/kobra-lan-cli) começou pela engenharia reversa do protocolo. Combinei a inspeção estática dos binários Linux do `AnycubicSlicerNext` (`1:2.0.0.6`), referências abertas da comunidade (`stribor/anycubic_kobrax`, `KX-Bridge` e `Nino6689/anycubic-lan`) e sondas somente leitura contra a minha Kobra X física nos firmwares `2.0.2.2` e `2.0.2.8`. O cliente resultante é escrito em Python (`>= 3.11`), depende apenas de `cryptography>=41`, roda sem daemon e oferece texto legível por padrão ou `--json` versão 1 para automação.
+Como não existe SDK oficial para o modo LAN da Kobra X, construir o [kobra-lan-cli](https://github.com/eduardobittencourt/kobra-lan-cli) começou pela engenharia reversa do protocolo. Combinei a inspeção estática dos binários Linux do `AnycubicSlicerNext` (`1:2.0.0.6`), referências abertas da comunidade (`stribor/anycubic_kobrax`, `KX-Bridge` e `Nino6689/anycubic-lan`) e sondas somente leitura contra a minha Kobra X física nos firmwares `2.0.2.2`, `2.0.2.8` e `2.0.3.0`. O cliente resultante é escrito em Python (`>= 3.11`), depende apenas de `cryptography>=41`, roda sem daemon e oferece texto legível por padrão ou `--json` versão 1 para automação.
 
 ## Como o protocolo LAN foi mapeado
 
@@ -144,7 +148,7 @@ Os previews de arquivos vieram da inspeção do tópico `file/fileDetails`, que 
 
 ![Comparação lado a lado dos dois PNGs extraídos por kobra-lan files preview no firmware 2.0.2.8: vista de topo da mesa em 512x512 à esquerda e miniatura isométrica em 260x260 à direita](./file-previews.png)
 
-No `print watch`, o acompanhamento cobre preparação (`auto_leveling`, `vibrating`, `flow_calibrating`), troca de filamento, impressão, pausa, retomada e parada, com tolerância limitada de relógio (`±5 s`), guarda contra regressões de fase e gravação de observações locais consultáveis offline em `jobs list` e `jobs info`. Uma sonda em todas as nove consultas MQTT somente leitura em repouso no firmware `2.0.2.8` (`info/query`, `info/net`, `status/query`, `print/query`, `print/getSliceParam`, `peripherie/query`, `light/query`, `multiColorBox/getInfo` e `file/listLocal`) mostrou que `storage_total`, `storage_used` e `wifi_signal` nunca são retornados sob demanda; eles chegam apenas como eventos push-only em `print/report` e `buried/report` durante transições de impressão. Assim, `status` degrada esses campos para `null` em repouso, enquanto `print watch` os captura passivamente quando aparecem.
+No `print watch`, o acompanhamento cobre preparação (`auto_leveling`, `vibrating`, `flow_calibrating`), troca de filamento, impressão, pausa, retomada e parada, com tolerância limitada de relógio (`±5 s`), guarda contra regressões de fase e gravação de observações locais consultáveis offline em `jobs list` e `jobs info`. Uma sonda em todas as nove consultas MQTT somente leitura em repouso no firmware `2.0.2.8` (`info/query`, `info/net`, `status/query`, `print/query`, `print/getSliceParam`, `peripherie/query`, `light/query`, `multiColorBox/getInfo` e `file/listLocal`), seguida de checagens de `status/query` e `print/query` em repouso no `2.0.3.0`, mostrou que `storage_total`, `storage_used` e `wifi_signal` nunca são retornados sob demanda; eles chegam apenas como eventos push-only em `print/report` e `buried/report` durante transições de impressão. Assim, `status` degrada esses campos para `null` em repouso, enquanto `print watch` os captura passivamente quando aparecem.
 
 ## O que o firmware não expõe e a matriz de qualificação real
 
@@ -161,22 +165,23 @@ Todas as regras de compatibilidade ficam centralizadas em `kobra_lan/qualificati
 | --- | --- | --- |
 | Kobra X (`20030`), firmware `2.0.2.2` | `qualified` | Ciclo completo: descoberta SSDP, pareamento, `slots list`, upload, exclusão, `print start` em quatro cores e matriz de nove execuções, reimpressão, `print watch`, `pause`/`resume`/`cancel` e câmera com cold-start |
 | Kobra X (`20030`), firmware `2.0.2.8` | `qualified` | Leitura (`doctor`, `status`, `slots list`, `files list`/`info`), `light status`/`on`/`off` com confirmação óptica, câmera (`status`/`snapshot`/`pipe`) e `files preview` (`512×512` e `260×260`); mutações de impressão aguardam rodada dedicada |
+| Kobra X (`20030`), firmware `2.0.3.0` | `qualified` | Leitura (`doctor`, `status`, `slots list`, `light status`, `files list`/`info`, `print watch` em repouso), câmera direta somente leitura (`status`/`snapshot`/`pipe`) e `files preview` (`512×512` e `260×260`); `light on`/`off` e mutações de impressão ou arquivos aguardam verificação ao vivo |
 | Família LAN (`20024` a `20029`) | `experimental_readonly` | Opt-in via `--experimental-model` para Kobra 3, Kobra S1, Kobra 3 Max, Kobra 3 V2, Kobra 4 e Kobra S1 Max; permite apenas leitura (incluindo `slots list` para carretel único e ACE externo) e bloqueia mutações com saída `2` |
 
 Na qualificação de `print start` na Kobra X (`2.0.2.2`), depois da primeira impressão de quatro cores ponta a ponta, uma matriz de nove peças pequenas de teste validou `PLA High Speed` nos quatro slots integrados (`1` a `4`), remapeamento cruzado (`0=2, 1=1`, observando os três ciclos completos de `filament_cutting`, `extfilbox_filament_unfeeding`, `extfilbox_filament_feeding` e `nozzle_purging`), índices esparsos (`0=1, 2=3`), índice único não-zero (`2=3`), as três variações de flags isoladas de preparação em `0=1` (pulando nivelamento, rodando compensação de vibração em ~96 s e calibração de fluxo em ~138 s) e `PETG` no slot `4` (`0=4`). Um achado útil dessa matriz veio da oitava execução: ao mapear dois índices de cor para o mesmo slot físico (`0=1, 1=1`, ambos apontando para `ams_index: 0`), o firmware `2.0.2.2` pulou nativamente todas as três trocas de filamento sem acionar corte nem purga.
 
 ## Testes offline, empacotamento e plataformas
 
-O repositório mantém 450 testes unitários offline distribuídos em 25 módulos em `tests/`, usando transportes sintéticos sem precisar da impressora conectada. A suíte cobre os parsers de SSDP, MQTT, HTTP-FLV e PNG, decodificação AES-128-CBC (com vetor independente gerado via OpenSSL), rejeição de certificado alterado antes do envio de credenciais, publicação atômica sob `KeyboardInterrupt`, concorrência de `.device.lock`, regras de qualificação e geração offline de completadores para `bash` (inclusive Bash 3.2), `zsh` e `fish`.
+O repositório mantém 488 testes unitários offline distribuídos em 27 módulos em `tests/`, usando transportes sintéticos sem precisar da impressora conectada. A suíte cobre os parsers de SSDP, MQTT, HTTP-FLV e PNG, decodificação AES-128-CBC (com vetor independente gerado via OpenSSL), rejeição de certificado alterado antes do envio de credenciais, publicação atômica sob `KeyboardInterrupt`, segurança de sistema de arquivos multiplataforma e concorrência de `.device.lock` em `kobra_lan/fs.py`, regras de qualificação, empacotamento de binários standalone e publicação multi-artefato, além da geração offline de completadores para `bash` (inclusive Bash 3.2), `zsh` e `fish`.
 
 ```sh title="Rodar a suíte offline no checkout local"
 uv sync --locked
 uv run --no-build python -m unittest discover -s tests
 ```
 
-As dependências de desenvolvimento e CI ficam travadas por hash em `uv.lock` e `requirements-runtime.txt`, e o script `scripts/check_python.py` valida a instalação do pacote fora do checkout usando `--no-index --require-hashes --only-binary=:all:`. Para uso em servidor ou estação Linux, o fluxo de release no GitHub constrói um pacote `.deb` acompanhado de `SHA256SUMS` e só publica os artefatos depois de validar instalação, atualização, remoção e limpeza em containers descartáveis de Debian 13 e Ubuntu 24.04 (`amd64`).
+As dependências de desenvolvimento e CI ficam travadas por hash em `uv.lock` e `requirements-runtime.txt`, e o script `scripts/check_python.py` valida a instalação do pacote fora do checkout usando `--no-index --require-hashes --only-binary=:all:`. A partir da `0.8.0`, o fluxo de release no GitHub constrói tanto o pacote `.deb` quanto cinco arquivos de binário standalone `--onefile` gerados com PyInstaller (`linux_amd64`, `linux_arm64`, `macos_arm64`, `macos_x86_64` e `windows_amd64`), sem exigir Python instalado no sistema. O PyInstaller fica isolado no grupo opcional `packaging`, mantendo `cryptography>=41` como única dependência de runtime. A publicação exige sete provas vinculadas por digest: instalação, atualização, remoção e limpeza do `.deb` em containers descartáveis de Debian 13 e Ubuntu 24.04 (`amd64`), mais `scripts/accept_binary.py` nos cinco alvos standalone (rodando os binários Linux em containers `debian:12-slim` sem Python e com `--network none`). Com todas as sete provas aprovadas, o workflow publica os seis artefatos junto com um `SHA256SUMS` unificado. Como os binários standalone não têm assinatura digital, usuários de macOS limpam `com.apple.quarantine` após conferir o `SHA256SUMS` e usuários de Windows recebem o aviso do SmartScreen na primeira execução.
 
-Os exemplos acima usam `./kobra-lan` diretamente de um checkout da branch `main` (a partir do commit `bb287c7`), porque o pacote `.deb` publicado mais recente (`0.7.0`, instalado em `/usr/bin/kobra-lan`) ainda não inclui os recursos adicionados depois dessa release (`light`, `files preview`, qualificação no firmware `2.0.2.8` e `--experimental-model`). Ao usar o pacote `0.7.0`, troque `./kobra-lan` por `kobra-lan` nos comandos da base `0.7.0`.
+A versão `0.8.0` está preparada no código-fonte da branch `main` (até o commit `0f36320`, que também qualifica o firmware `2.0.3.0` para leitura), enquanto `v0.7.0` continua sendo a última tag e o último pacote `.deb` publicado no GitHub Releases. Por isso, os exemplos acima usam `./kobra-lan` diretamente de um checkout da `main`, já que o pacote `0.7.0` publicado antecede `light`, `files preview`, qualificação nos firmwares `2.0.2.8` e `2.0.3.0`, `--experimental-model`, suporte a Windows `amd64` e os binários standalone. Ao usar o pacote `0.7.0`, troque `./kobra-lan` por `kobra-lan` nos comandos da base `0.7.0`.
 
 ```sh title="Verificar e instalar o pacote .deb publicado (baseline 0.7.0)"
 sha256sum --check SHA256SUMS
@@ -184,4 +189,4 @@ sudo apt install ./kobra-lan-cli_0.7.0-1_all.deb
 kobra-lan --version
 ```
 
-No macOS (`arm64` com Python `>= 3.11`), o checkout local e o wheel contam com CI nativo (incluindo testes de completadores em `zsh` e Bash 3.2) e verificação LAN somente leitura (`doctor`, `status`, `slots list` e `camera status`) contra a Kobra X física. Operações de escrita no macOS, arquiteturas `x86_64` no Mac e Windows continuam fora da matriz qualificada até passarem por testes dedicados.
+Além de Linux `amd64`, checkouts de código-fonte e instalações locais por wheel/venv contam com CI nativo em macOS Apple Silicon (`arm64`, Python `>= 3.11`, incluindo testes de completadores em `zsh` e Bash 3.2) e Windows (`amd64`, Python `>= 3.11`). No Windows, `kobra_lan/fs.py` usa `ctypes` da biblioteca padrão para DACLs protegidas de `TokenUser`/`TokenOwner`, recusa de symlinks e junctions NTFS, travas `LockFileEx` e escrita binária `O_BINARY` sem dependências extras, salvando perfis e estado em `%USERPROFILE%\.config\kobra-lan` e `%USERPROFILE%\.local\share\kobra-lan\uploads`. O macOS `arm64` também tem verificação LAN somente leitura (`doctor`, `status`, `slots list` e `camera status`) contra a Kobra X física; execuções ao vivo no Windows, operações de escrita no macOS e testes em hardware dos binários standalone (incluindo `linux_arm64` e `macos_x86_64`) seguem fora da matriz verificada em hardware até passarem por rodadas dedicadas.
