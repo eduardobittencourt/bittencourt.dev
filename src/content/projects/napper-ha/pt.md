@@ -142,10 +142,24 @@ alias: Botão do quarto alterna soneca no Napper
 trigger:
   - trigger: state
     entity_id: event.nursery_button
+    not_from:
+      - unavailable
+      - unknown
+    not_to:
+      - unavailable
+      - unknown
+condition:
+  - condition: state
+    entity_id: event.nursery_button
+    attribute: event_type
+    state: single
 action:
   - if:
       - condition: state
         entity_id: binary_sensor.baby_napping
+        state: "off"
+      - condition: state
+        entity_id: binary_sensor.baby_nap_paused
         state: "off"
     then:
       - action: napper.start_nap
