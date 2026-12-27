@@ -1,6 +1,6 @@
 ---
 title: "Local and cloud video for Tuya cameras in Home Assistant"
-summary: "Pure-Python Home Assistant integration in the default HACS catalog speaking Tuya 3.3 and 3.4 encrypted LAN signaling, AES/KCP media, MQTT wake, and WebRTC to deliver direct WebRTC audio, parallel AAC HLS playback, and schema-driven local controls."
+summary: "Pure-Python Home Assistant integration in the default HACS catalog, tested on devices like the Positivo Smart Câmera Wi-Fi com Bateria and the Maxi-Cosi See Pro baby monitor, speaking Tuya 3.3 and 3.4 encrypted LAN signaling, AES/KCP media, MQTT wake, and WebRTC."
 publishedAt: 2026-12-27
 updatedAt: 2026-12-27
 status: "in-use"
@@ -32,7 +32,7 @@ updates:
     note: "Started the project as a Home Assistant add-on and Go bridge exposing Tuya mobile cameras over ONVIF and RTSP."
 ---
 
-Many Tuya Smart and Smart Life Wi-Fi cameras, especially battery units and baby monitors, lock live video and settings inside the mobile app. They skip ONVIF completely, and connecting them to Home Assistant usually meant creating a Tuya Developer Portal project, copying device IDs and local keys by hand, or stacking separate add-ons, MediaMTX, and ONVIF gateways just to get a choppy stream without sound.
+Many Tuya Smart and Smart Life Wi-Fi cameras, such as the Positivo Casa Inteligente Smart Câmera Wi-Fi com Bateria (`11188736`) and the Maxi-Cosi See Pro baby monitor, lock live video and settings inside the mobile app. They skip ONVIF completely, and connecting them to Home Assistant usually meant creating a Tuya Developer Portal project, copying device IDs and local keys by hand, or stacking separate add-ons, MediaMTX, and ONVIF gateways just to get a choppy stream without sound.
 
 [tuya-camera-ha](https://github.com/eduardobittencourt/tuya-camera-ha) solves this as a pure-Python custom integration in the default HACS catalog (`v0.5.1`). It targets Home Assistant `2026.9` or newer on Linux with FFmpeg, `tinytuya==1.22.0`, `paho-mqtt>=2.1.0`, and an immutable upstream `aiortc` commit pinned for PyAV 19 compatibility. You sign in through the Home Assistant UI with a Tuya Smart or Smart Life account, and the integration discovers the cameras, speaks Tuya protocol `3.3` and `3.4` encrypted LAN signaling and AES/KCP media where supported, wakes sleeping battery models over MQTT, and exposes native camera entities alongside schema-driven local controls.
 
@@ -74,7 +74,7 @@ During setup, the integration discovers cameras in categories `sp` and `dghsxj` 
 
 - Protocol `3.3` encrypts signaling frames directly with the camera's 16-byte static local key and checks integrity with CRC32. Because static keys and CRC framing cannot prove freshness against replay, protocol `3.3` cameras belong on a trusted, isolated LAN and open TCP `6668` on demand.
 - Protocol `3.4` runs a three-step session-key handshake on connect (`cmd 3` sends a 16-byte client nonce, `cmd 4` returns the camera's 16-byte nonce plus HMAC-SHA256 of the client nonce, and `cmd 5` proves the client knows the camera nonce). Both sides derive the session key with raw AES-ECB over `local_nonce XOR remote_nonce`, and every frame carries an HMAC-SHA256 trailer.
-- Always-on protocol `3.4` cameras keep one shared persistent TCP `6668` connection with seven-second heartbeats, reused across DP controls, snapshots, and live streams. Wired `3.3` cameras use short connections outside playback, and battery models open the socket only during active media or command windows.
+- Always-on protocol `3.4` cameras, like the Maxi-Cosi See Pro, keep one shared persistent TCP `6668` connection with seven-second heartbeats, reused across DP controls, snapshots, and live streams. Wired `3.3` cameras use short connections outside playback, and battery models such as the Positivo Smart Câmera Wi-Fi com Bateria (`11188736`) open the socket only during active media or command windows.
 
 ### UDP AES/KCP media transport
 
@@ -149,7 +149,7 @@ When a camera delivers H.265, `FfmpegRelay` replaces `-c:v copy` with software `
 
 Battery cameras introduce tight timing and power constraints that wired cameras never hit. Home Assistant enforces a ten-second deadline on camera image requests, and waking a sleeping Tuya camera over MQTT can consume most of that budget.
 
-- On `3.3` battery cameras, `FfmpegRelay` enables `fast_snapshot` (`-analyzeduration 1 -probesize 32 -threads 1`, video-only, `-fpsprobesize 0`) so FFmpeg decodes the first frame immediately after the camera starts streaming.
+- On `3.3` battery cameras such as the Positivo Smart Câmera Wi-Fi com Bateria (`11188736`), `FfmpegRelay` enables `fast_snapshot` (`-analyzeduration 1 -probesize 32 -threads 1`, video-only, `-fpsprobesize 0`) so FFmpeg decodes the first frame immediately after the camera starts streaming.
 - After returning a snapshot on a `3.3` battery camera, `MediaRuntime._finish_snapshot` holds the open socket for up to three seconds if `wireless_electricity` has not arrived yet, avoiding extra `UPDATEDPS` queries that break video on `3.3` firmware while letting a viewer reuse the connection. On fresh `3.4` battery connections, missing read-only scalars are requested once (`cmd 18`) before the media offer.
 - Standby performs zero LAN discovery, polling, or heartbeats. Last valid readings remain visible through `RestoreEntity` with their original `last_observed` timestamps and `connection_active: false`. Battery models also skip automatic recovery snapshots after media errors (`_needs_probe()` stays `False` when idle) so Home Assistant's polling loop never wakes a sleeping unit.
 - Writing a setting to a sleeping camera serializes behind a shared wake operation (`battery_control` on `3.4` reserves TCP `6668` without starting LAN video; `3.3` holds a bounded video-only `control_session`) and waits for a fresh matching DP report before confirming the state.
@@ -169,11 +169,10 @@ To help spot whether dashboard previews or automations are draining a battery ca
 
 Physical compatibility documented in the repository comes from direct hardware validation; synthetic peers do not certify retail models.
 
-| Model | Firmware | Confirmed hardware scope |
+| Model | Protocol / firmware | Confirmed hardware scope |
 | --- | --- | --- |
-| Positivo Casa Inteligente Smart Câmera Wi-Fi com Bateria (`11188736`) | `1.1.48` | Tuya Smart account discovery, local protocol `3.3` H.264/PCM media, cloud HEVC/PCM media, live video and audio, fresh snapshots, LAN settings and telemetry, reload, and standby restoration (baseline carried from `0.4.0b2` into `0.4.0`) |
-
-Subsequent `0.5.0`, `0.5.1`, and `main` changes were also exercised on live Home Assistant instances with both persistent LAN and battery on-demand cameras.
+| Positivo Casa Inteligente Smart Câmera Wi-Fi com Bateria (`11188736`) | Protocol `3.3`, firmware `1.1.48` | Tuya Smart account discovery, local H.264/PCM media, cloud HEVC/PCM media, live video and audio, fresh snapshots (including `fast_snapshot` and the post-snapshot telemetry window), LAN settings and telemetry, reload, and standby restoration |
+| Maxi-Cosi See Pro | Protocol `3.4` (persistent LAN) | Shared `TCP 6668` signaling, UDP AES/KCP LAN media, H.264 Main Level `5.1` to `3.1` SPS normalization, direct mono 8 kHz G.711 WebRTC alongside the parallel AAC HLS relay, and baby-monitor entities (PTZ, temperature, humidity, cry detection, and lullabies) exercised live on `0.5.0`, `0.5.1`, and `main` |
 
 Known limits remain documented in the repository:
 
