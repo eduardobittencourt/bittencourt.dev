@@ -2,7 +2,7 @@
 title: "Vídeo local e telemetria para câmeras Motorola Nursery no Home Assistant"
 summary: "Integração do Home Assistant no catálogo padrão do HACS construída a partir da engenharia reversa dos protocolos MagicP2P, telemetria TLS e FePe V3 da 5GenCare para entregar vídeo H.264/AAC local, controles por capacidade, detecções em tempo real e telemetria na LAN."
 publishedAt: 2026-09-22
-updatedAt: 2026-11-11
+updatedAt: 2026-12-18
 status: "in-use"
 disciplines:
   - home-assistant
@@ -14,6 +14,8 @@ repos:
     url: "https://github.com/eduardobittencourt/motorola-nursery-ha"
     status: "public"
 updates:
+  - date: 2026-12-18
+    note: "Publicada a versão 0.8.2 adicionando timeout de 20 segundos para streams silenciosos, limitando o tempo de fechamento do túnel com fallback para abort e documentando o uso de Preload stream para abertura mais rápida do vídeo."
   - date: 2026-11-11
     note: "Publicada a versão 0.8.1 com compatibilidade para PIP1610HDCONNECT (incluindo controles PTZ inteiros anunciados pela câmera), handshake LAN curto de 92 bytes, pacotes ZIP enxutos para o HACS e ambientes de CI travados por hash."
   - date: 2026-11-01
@@ -32,9 +34,9 @@ updates:
     note: "Publicada a versão 0.1.0 com a ponte local MagicP2P para RTSP e o relay FFmpeg sob demanda em H.264/AAC."
 ---
 
-As babás eletrônicas Motorola Nursery baseadas na plataforma 5GenCare prendem vídeo ao vivo, ajustes e alertas dentro do aplicativo da fabricante. A câmera roda um servidor RTSP interno na porta `6667`, mas não expõe essa porta diretamente na rede. Trazer a câmera para o Home Assistant exigiu fazer engenharia reversa do túnel MagicP2P local, buscar as credenciais pelo fluxo de código por e-mail da fabricante sem obrigar ninguém a capturar pacotes ou rodar proxy no celular e converter o áudio PCMA da câmera para AAC, permitindo reprodução nativa em HLS com som.
+As babás eletrônicas Motorola Nursery baseadas na plataforma 5GenCare, como a VM65 Connect (`VM65CONNECT`), a PIP1610 HD Connect (`PIP1610HDCONNECT`) e a VM85 Connect (`VM85CONNECT`), prendem vídeo ao vivo, ajustes e alertas dentro do aplicativo da fabricante. A câmera roda um servidor RTSP interno na porta `6667`, mas não expõe essa porta diretamente na rede. Trazer a câmera para o Home Assistant exigiu fazer engenharia reversa do túnel MagicP2P local, buscar as credenciais pelo fluxo de código por e-mail da fabricante sem obrigar ninguém a capturar pacotes ou rodar proxy no celular e converter o áudio PCMA da câmera para AAC, permitindo reprodução nativa em HLS com som.
 
-O resultado é o [motorola-nursery-ha](https://github.com/eduardobittencourt/motorola-nursery-ha), uma integração disponível no catálogo padrão do HACS (`v0.8.1`), voltada para Home Assistant `2026.9.3` ou superior com FFmpeg e `pynacl>=1.6.2`. Vídeo ao vivo e snapshots trafegam sempre pela rede local na porta TCP `77`. Telemetria, controles sob allowlist, canções de ninar e alertas de movimento e som usam canais TLS validados da fabricante por padrão e podem ser desviados para a rede local no modo experimental via FePe V3 (`F3`) na porta TCP `2278`.
+O resultado é o [motorola-nursery-ha](https://github.com/eduardobittencourt/motorola-nursery-ha), uma integração disponível no catálogo padrão do HACS (`v0.8.2`), voltada para Home Assistant `2026.9.3` ou superior com FFmpeg e `pynacl>=1.6.2`. Vídeo ao vivo e snapshots trafegam sempre pela rede local na porta TCP `77`. Telemetria, controles sob allowlist, canções de ninar e alertas de movimento e som usam canais TLS validados da fabricante por padrão e podem ser desviados para a rede local no modo experimental via FePe V3 (`F3`) na porta TCP `2278`.
 
 ## Arquitetura e isolamento de transportes
 
@@ -53,7 +55,7 @@ Ao descarregar a integração, o Home Assistant cancela tarefas pendentes, liste
 
 ## Engenharia reversa dos protocolos 5GenCare
 
-Grande parte do desenho da integração nasceu de sondagens iterativas em uma `VM65CONNECT` física (hardware `V1.2.03`, firmware `V1.6.37`), cruzando casos de borda com o comportamento LAN nativo do cliente Android `2.2.18` e validando os ajustes depois em `VM85CONNECT` e `PIP1610HDCONNECT`. Nenhum APK, binário da fabricante ou captura bruta vai para o repositório; cada camada de protocolo é uma implementação independente em Python coberta por vetores sintéticos.
+Grande parte do desenho da integração nasceu de sondagens iterativas em uma Motorola Nursery VM65 Connect física (`VM65CONNECT`, hardware `V1.2.03`, firmware `V1.6.37`), cruzando casos de borda com o comportamento LAN nativo do cliente Android `2.2.18` e validando os ajustes depois em uma VM85 Connect (`VM85CONNECT`) e em uma PIP1610 HD Connect (`PIP1610HDCONNECT`). Nenhum APK, binário da fabricante ou captura bruta vai para o repositório; cada camada de protocolo é uma implementação independente em Python coberta por vetores sintéticos.
 
 ### Becos sem saída nas sondagens locais de telemetria
 
@@ -105,7 +107,7 @@ A abertura do vídeo começa em `protocol.py`. A partir do ID de usuário de 32 
 888 06667 078 <sid-de-78-bytes>
 ```
 
-Assim que os dez bytes `ok 0 dconn` chegam, `MagicP2PTunnel` libera o encaminhamento RTSP imediatamente e remove qualquer eco opcional de `SID` sob demanda na leitura, mesmo quando o eco e o prefixo da cifra chegam fragmentados ou agrupados no mesmo pacote TCP. A primeira resposta decodificada tem limite de oito segundos para liberar túneis travados, sem impor prazo artificial sobre streams já estabelecidos.
+Assim que os dez bytes `ok 0 dconn` chegam, `MagicP2PTunnel` libera o encaminhamento RTSP imediatamente e remove qualquer eco opcional de `SID` sob demanda na leitura, mesmo quando o eco e o prefixo da cifra chegam fragmentados ou agrupados no mesmo pacote TCP. A primeira resposta decodificada tem limite de oito segundos (`CONNECT_TIMEOUT`) para liberar handshakes travados, e streams já estabelecidos aplicam um timeout de inatividade de 20 segundos (`STREAM_IDLE_TIMEOUT`) para impedir que uma câmera que perdeu energia ou Wi-Fi sem fechar o TCP prenda um slot do `RtspBridge` indefinidamente. O fechamento do túnel também limita `wait_closed()` a oito segundos e chama `transport.abort()` se um peer inativo travar o encerramento gracioso.
 
 Depois do handshake, `MagicCipher` mantém estados independentes de envio e recepção inicializados por um prefixo aleatório (`len(token) + 1` bytes) enviado antes do primeiro payload de cada direção. A transformação dos blocos roda em workers fora do event loop, protegida por `asyncio.Lock` por direção e `asyncio.shield` contra cancelamentos, evitando travar o Home Assistant ou corromper o estado da cifra no meio de um cancelamento.
 
@@ -124,7 +126,7 @@ ffmpeg -hide_banner -loglevel error -nostdin \
   -f mpegts -mpegts_flags +resend_headers -muxdelay 0 pipe:1
 ```
 
-Os clientes compartilham o fluxo gerenciado pelo Stream nativo do Home Assistant, entregando snapshots e reprodução HLS com áudio sem precisar de go2rtc nem add-on WebRTC separado.
+Os clientes compartilham o fluxo gerenciado pelo Stream nativo do Home Assistant, entregando snapshots e reprodução HLS com áudio sem precisar de go2rtc nem add-on WebRTC separado. Ativar **Preload stream** nas configurações da entidade da câmera mantém a conexão pronta para abertura mais rápida e permite que o Home Assistant reconecte automaticamente depois de uma queda da câmera.
 
 ## Login por conta, entidades e detecções em tempo real
 
@@ -222,7 +224,7 @@ Alguns limites permanecem abertos por projeto ou falta de evidência em hardware
 
 ## Suíte de testes offline e disciplina de CI
 
-O repositório reúne 348 casos coletados em pytest distribuídos em 15 módulos sob `tests/`, rodando exclusivamente com peers sintéticos, listeners em loopback e endereços reservados de documentação, sem acessar servidores da Motorola, enviar e-mails ou tocar hardware real. A suíte cobre os caminhos de ACK curto e longo do MagicP2P, IDs de 30 bytes, prefixos de cifra fragmentados, redirecionamentos `-6` no OTP, handshakes F3 e desconexões por enquadramento malformado, retirada dinâmica de capacidades, isolamento de falhas de nuvem mantendo o vídeo local ativo e limpeza completa no unload.
+O repositório reúne 351 casos coletados em pytest distribuídos em 15 módulos sob `tests/`, rodando exclusivamente com peers sintéticos, listeners em loopback e endereços reservados de documentação, sem acessar servidores da Motorola, enviar e-mails ou tocar hardware real. A suíte cobre os caminhos de ACK curto e longo do MagicP2P, IDs de 30 bytes, prefixos de cifra fragmentados, timeouts de stream silencioso e fechamento limitado de túnel, redirecionamentos `-6` no OTP, handshakes F3 e desconexões por enquadramento malformado, retirada dinâmica de capacidades, isolamento de falhas de nuvem mantendo o vídeo local ativo e limpeza completa no unload.
 
 A CI reproduz dois ambientes inteiramente travados por hash em Linux x86-64 com Python `3.14.8` ou superior (`requirements-test-current.lock` e `requirements-test-minimum.lock`), instalando apenas wheels com exceção de dois pacotes com código-fonte verificado por hash (`mock-open` e `pyric`) e isolamento de build desabilitado:
 

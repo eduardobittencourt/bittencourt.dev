@@ -2,7 +2,7 @@
 title: "Local video and telemetry for Motorola Nursery cameras in Home Assistant"
 summary: "Home Assistant integration in the default HACS catalog built by reverse-engineering 5GenCare's MagicP2P, TLS telemetry, and FePe V3 protocols to stream local H.264/AAC video, expose capability-based controls and detections, and move telemetry onto the LAN."
 publishedAt: 2026-09-22
-updatedAt: 2026-11-11
+updatedAt: 2026-12-18
 status: "in-use"
 disciplines:
   - home-assistant
@@ -14,6 +14,8 @@ repos:
     url: "https://github.com/eduardobittencourt/motorola-nursery-ha"
     status: "public"
 updates:
+  - date: 2026-12-18
+    note: "Released 0.8.2 adding a 20-second idle timeout for established camera streams, bounding tunnel close teardown with an abort fallback, and documenting Home Assistant Preload stream setup for faster live viewing."
   - date: 2026-11-11
     note: "Released 0.8.1 with PIP1610HDCONNECT compatibility (including camera-advertised integer PTZ controls), the 92-byte short native LAN video handshake, integration-only HACS ZIP assets, and hash-locked CI environments."
   - date: 2026-11-01
@@ -32,9 +34,9 @@ updates:
     note: "Released 0.1.0 with the local MagicP2P-to-RTSP bridge and on-demand H.264/AAC FFmpeg relay."
 ---
 
-Motorola Nursery baby monitors built on the 5GenCare platform lock live video, controls, and alerts inside the vendor app. The cameras run an internal RTSP service on port `6667`, but it is not exposed directly on the network. Reaching it from Home Assistant meant reverse-engineering the local MagicP2P tunnel, pulling credentials through the vendor's email-code flow instead of forcing packet captures or phone proxies, and transcoding the camera's PCMA audio so Home Assistant's native HLS player works with sound.
+Motorola Nursery baby monitors built on the 5GenCare platform, including the VM65 Connect (`VM65CONNECT`), PIP1610 HD Connect (`PIP1610HDCONNECT`), and VM85 Connect (`VM85CONNECT`), lock live video, controls, and alerts inside the vendor app. The cameras run an internal RTSP service on port `6667`, but it is not exposed directly on the network. Reaching it from Home Assistant meant reverse-engineering the local MagicP2P tunnel, pulling credentials through the vendor's email-code flow instead of forcing packet captures or phone proxies, and transcoding the camera's PCMA audio so Home Assistant's native HLS player works with sound.
 
-The result is [motorola-nursery-ha](https://github.com/eduardobittencourt/motorola-nursery-ha), a custom integration available in the default HACS catalog (`v0.8.1`). It targets Home Assistant `2026.9.3` or newer with FFmpeg and `pynacl>=1.6.2`. Live video and snapshots travel strictly over the LAN on TCP port `77`. Telemetry, allowlisted controls, lullabies, and real-time motion/sound detections default to certificate-verified vendor TLS channels and can optionally move onto the local network through an experimental FePe V3 (`F3`) listener on TCP port `2278`.
+The result is [motorola-nursery-ha](https://github.com/eduardobittencourt/motorola-nursery-ha), a custom integration available in the default HACS catalog (`v0.8.2`). It targets Home Assistant `2026.9.3` or newer with FFmpeg and `pynacl>=1.6.2`. Live video and snapshots travel strictly over the LAN on TCP port `77`. Telemetry, allowlisted controls, lullabies, and real-time motion/sound detections default to certificate-verified vendor TLS channels and can optionally move onto the local network through an experimental FePe V3 (`F3`) listener on TCP port `2278`.
 
 ## Architecture and transport isolation
 
@@ -53,7 +55,7 @@ On entry unload, Home Assistant cancels entry-owned tasks, loopback listeners, r
 
 ## Reverse-engineering the 5GenCare protocols
 
-Most of the integration's design came out of iterative protocol probes on a physical `VM65CONNECT` (hardware `V1.2.03`, firmware `V1.6.37`), cross-checking edge cases against the Android `2.2.18` native LAN behavior and later confirming fixes on `VM85CONNECT` and `PIP1610HDCONNECT`. No vendor binaries, APKs, or raw captures live in the repository; every protocol layer is an independent Python implementation backed by synthetic test vectors.
+Most of the integration's design came out of iterative protocol probes on a physical Motorola Nursery VM65 Connect (`VM65CONNECT`, hardware `V1.2.03`, firmware `V1.6.37`), cross-checking edge cases against the Android `2.2.18` native LAN behavior and later confirming fixes on a VM85 Connect (`VM85CONNECT`) and a PIP1610 HD Connect (`PIP1610HDCONNECT`). No vendor binaries, APKs, or raw captures live in the repository; every protocol layer is an independent Python implementation backed by synthetic test vectors.
 
 ### Dead ends on local telemetry probes
 
@@ -105,7 +107,7 @@ Opening a video stream starts in `protocol.py`. Given the account's 32-bit user 
 888 06667 078 <78-byte-sid>
 ```
 
-Once the ten-byte `ok 0 dconn` acknowledgement arrives, `MagicP2PTunnel` begins forwarding RTSP immediately and strips any optional `SID` echo on receive, even when the echo and initial cipher prefix arrive split or coalesced across TCP reads. The first decoded response carries an eight-second timeout so stalled tunnels release quickly, while established video streams carry no artificial deadline.
+Once the ten-byte `ok 0 dconn` acknowledgement arrives, `MagicP2PTunnel` begins forwarding RTSP immediately and strips any optional `SID` echo on receive, even when the echo and initial cipher prefix arrive split or coalesced across TCP reads. The first decoded response carries an eight-second timeout (`CONNECT_TIMEOUT`) so stalled handshakes release quickly, and established streams carry a 20-second idle timeout (`STREAM_IDLE_TIMEOUT`) so a camera that loses power or Wi-Fi without closing TCP cannot hold an `RtspBridge` slot indefinitely. Closing a tunnel also bounds `wait_closed()` to eight seconds and calls `transport.abort()` if a dead peer stalls graceful teardown.
 
 After the handshake, `MagicCipher` maintains independent send and receive byte-rolling states seeded by a random prefix (`len(token) + 1` bytes) prepended to the first packet in each direction. Stream transforms run inside executor workers protected by per-direction `asyncio.Lock` instances and `asyncio.shield` on cancellation so heavy video chunks never block Home Assistant's event loop or corrupt cipher state mid-cancel.
 
@@ -124,7 +126,7 @@ ffmpeg -hide_banner -loglevel error -nostdin \
   -f mpegts -mpegts_flags +resend_headers -muxdelay 0 pipe:1
 ```
 
-Viewers share Home Assistant's native Stream pipeline, so snapshots and HLS playback with audio work without go2rtc or a separate WebRTC add-on.
+Viewers share Home Assistant's native Stream pipeline, so snapshots and HLS playback with audio work without go2rtc or a separate WebRTC add-on. Enabling **Preload stream** in the camera entity settings keeps the connection warm for faster live viewing and lets Home Assistant reconnect automatically after a camera outage.
 
 ## Account setup, entities, and real-time detections
 
@@ -222,7 +224,7 @@ Several limits remain open by design or lack physical hardware evidence:
 
 ## Offline test suite and CI hygiene
 
-The repository ships 348 collected pytest cases across 15 modules under `tests/`, exercising synthetic peers, loopback listeners, and reserved documentation addresses without contacting Motorola servers, sending email, or touching real hardware. The suite covers MagicP2P short and long ACK paths, 30-byte device IDs, fragmented cipher prefixes, `-6` OTP redirects, F3 handshakes and malformed-frame disconnects, capability withdrawal, cloud-outage isolation while local video keeps playing, and clean entry unload.
+The repository ships 351 collected pytest cases across 15 modules under `tests/`, exercising synthetic peers, loopback listeners, and reserved documentation addresses without contacting Motorola servers, sending email, or touching real hardware. The suite covers MagicP2P short and long ACK paths, 30-byte device IDs, fragmented cipher prefixes, silent-stream timeouts and bounded tunnel teardown, `-6` OTP redirects, F3 handshakes and malformed-frame disconnects, capability withdrawal, cloud-outage isolation while local video keeps playing, and clean entry unload.
 
 CI reproduces two complete hash-locked environments on Linux x86-64 with Python `3.14.8` or newer (`requirements-test-current.lock` and `requirements-test-minimum.lock`), installing wheels only except for two hash-verified source exceptions (`mock-open` and `pyric`) with build isolation disabled:
 

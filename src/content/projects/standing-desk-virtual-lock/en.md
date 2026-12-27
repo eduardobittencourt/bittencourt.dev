@@ -1,8 +1,8 @@
 ---
 title: "Standing desk virtual lock with ESPHome"
-summary: "Putting an ESP32 inline on a CT08-JS standing desk UART bus to lock the physical keypad in flash while keeping Home Assistant height control, complete with C++17 host tests and a solderless 3D-printed case."
+summary: "Putting an ESP32 inline on a CT08-JS standing desk UART bus (tested on Slikdesk High desks) to lock the physical keypad in flash while keeping Home Assistant height control, complete with C++17 host tests and a solderless 3D-printed case."
 publishedAt: 2026-11-22
-updatedAt: 2026-11-29
+updatedAt: 2026-12-21
 status: "in-use"
 disciplines:
   - hardware
@@ -15,6 +15,8 @@ repos:
     url: "https://github.com/eduardobittencourt/standing-desk-esphome"
     status: "public"
 updates:
+  - date: 2026-12-21
+    note: "Extracted the shared firmware logic, safety hooks, and seven C++ headers into a reusable ESPHome package (firmware/packages/standing-desk.yaml), leaving per-desk YAML files with only device identity, board, logger, lock_pref_key, and secrets."
   - date: 2026-11-29
     note: "Rolled the same seven C++ headers out to a second office desk on ESPHome 2026.11.1 with its own device name and flash preference key."
   - date: 2026-11-22
@@ -23,7 +25,7 @@ updates:
     note: "Replaced native M-hold lock emulation with a flash-persisted virtual lock and host-side C++17 tests under ASan and UBSan."
 ---
 
-Motorized standing desks with CT08-JS controllers ship with a built-in keypad lock that turns on when you hold the `M` button. Automating that native lock from Home Assistant broke down in practice. My first firmware emulated holding `M` (up to 3.5 s per attempt) and waited for the controller display to confirm the three-dash lock screen (`---`). When I called `lock.lock` over the API, the lock entity switched to `locking`, hit its 8 s timeout without getting confirmation, and snapped back to `unlocked`, leaving the physical buttons live for curious hands.
+Motorized standing desks with CT08-JS controllers, like the Slikdesk High desks in our office, ship with a built-in keypad lock that turns on when you hold the `M` button. Automating that native lock from Home Assistant broke down in practice. My first firmware emulated holding `M` (up to 3.5 s per attempt) and waited for the controller display to confirm the three-dash lock screen (`---`). When I called `lock.lock` over the API, the lock entity switched to `locking`, hit its 8 s timeout without getting confirmation, and snapped back to `unlocked`, leaving the physical buttons live for curious hands.
 
 I put a 38-pin ESP32 DevKit inline between the physical keypad and the CT08-JS motor controller. The ESP32 intercepts the 9600-baud UART traffic on a 12 ms loop, stores a virtual keypad lock in flash, and lets Home Assistant keep moving the desk while the physical buttons do nothing. The firmware headers, ESPHome YAML, host tests, and 3D-printed enclosure files all live in [standing-desk-esphome](https://github.com/eduardobittencourt/standing-desk-esphome).
 
@@ -136,7 +138,7 @@ Both parts print in PLA or PETG at `0.2 mm` layer height with no supports (all c
 
 ## Home Assistant entities and Zigbee button
 
-`firmware/examples/standing-desk.yaml` exposes these entities under your configured `friendly_name`:
+`firmware/packages/standing-desk.yaml` (included by `firmware/examples/standing-desk.yaml`) exposes these entities under your configured `friendly_name`:
 
 | Platform | Name | Behavior |
 | --- | --- | --- |
@@ -153,15 +155,23 @@ Both parts print in PLA or PETG at `0.2 mm` layer height with no supports (all c
 
 Mounted under the desk, a Zigbee scene button connected through Zigbee2MQTT drives the cover entity via a Home Assistant automation. The automation checks that the cover is available and reports a numeric position, then toggles on a single press: below 40.5% it asks for 61% (102 cm, standing), and otherwise it asks for 20% (75.2 cm, sitting). A long press sends the desk to an intermediate height of 27% (79.8 cm). Because the scene button talks to Home Assistant, it keeps working while the front keypad stays locked.
 
-## Adding a second desk
+## Reusable ESPHome package and adding a second desk
 
-Expanding this setup to a second office desk required zero C++ edits. Both boards compile the exact same seven headers on ESPHome 2026.11.1, changing only the `substitutions` block at the top of the YAML:
+The shared desk logic, UART bridges, `wifi` and `api` safety hooks, the `ota` hook (`id: desk_ota`), and relative `../components/*.h` includes live in `firmware/packages/standing-desk.yaml`, with no device identity or credentials inside. Expanding this setup to a second Slikdesk High in the office requires zero C++ edits and no copied firmware YAML: each desk keeps a short device file like `firmware/examples/standing-desk.yaml` on ESPHome 2026.11.1:
 
 ```yaml
 substitutions:
-  device_name: standing-desk
-  friendly_name: Standing Desk
-  lock_pref_key: "0x4445534B"
+  lock_pref_key: "0x4445534C"
+
+packages:
+  standing_desk: !include ../packages/standing-desk.yaml
+
+esphome:
+  name: standing-desk-2
+  friendly_name: Standing Desk 2
+
+esp32:
+  board: esp32dev
 ```
 
-Setting a distinct `device_name`, `friendly_name`, and 32-bit `lock_pref_key` for each desk keeps their Home Assistant entities and flash-stored lock states independent.
+Give each additional desk a unique `esphome.name`, a distinguishable `friendly_name`, and its own 32-bit `lock_pref_key` (distinct from the default `"0x4445534B"`, while keeping an existing desk's key unchanged during migrations so it retains its saved lock state). Each per-desk file also adds `logger` (`baud_rate: 0`), its `!secret` `wifi` and `api` settings (plain dictionaries that merge key by key with the package), and an `ota` list entry extending only the package's OTA hook with `- id: !extend desk_ota`. From another ESPHome directory, replace the local `!include` with a pinned GitHub package reference (`github://eduardobittencourt/standing-desk-esphome/firmware/packages/standing-desk.yaml@<commit-or-tag>`), which pulls the shared YAML and all seven headers from the same revision.

@@ -1,8 +1,8 @@
 ---
 title: "Trava virtual para mesa regulável com ESPHome"
-summary: "Ponte UART em ESP32 entre o teclado físico e a controladora CT08-JS para bloquear os botões da mesa na flash sem perder o controle pelo Home Assistant, com testes C++17 no host e case 3D sem solda."
+summary: "Ponte UART em ESP32 entre o teclado físico e a controladora CT08-JS de mesas reguláveis como a Slikdesk High para bloquear os botões na flash sem perder o controle pelo Home Assistant, com testes C++17 no host e case 3D sem solda."
 publishedAt: 2026-11-22
-updatedAt: 2026-11-29
+updatedAt: 2026-12-21
 status: "in-use"
 disciplines:
   - hardware
@@ -15,6 +15,8 @@ repos:
     url: "https://github.com/eduardobittencourt/standing-desk-esphome"
     status: "public"
 updates:
+  - date: 2026-12-21
+    note: "Separada a lógica compartilhada, os hooks de segurança e os sete cabeçalhos C++ em um pacote reutilizável do ESPHome (firmware/packages/standing-desk.yaml), deixando o YAML de cada mesa apenas com identidade, placa, logger, lock_pref_key e segredos."
   - date: 2026-11-29
     note: "Replicado na segunda mesa do escritório usando os mesmos sete cabeçalhos C++ em ESPHome 2026.11.1, com chave de flash separada para cada trava."
   - date: 2026-11-22
@@ -23,7 +25,7 @@ updates:
     note: "Trocada a emulação da trava nativa de M pela trava virtual persistida na flash da ESP32, com testes C++17 no host sob ASan e UBSan."
 ---
 
-Mesas com regulagem elétrica costumam trazer uma trava de teclado acionada segurando o botão `M`. Nas nossas mesas do escritório, equipadas com controladora CT08-JS, automatizar essa trava original pelo barramento falhava na prática: ao acionar o bloqueio, o firmware emulava `M` esperando a confirmação no visor, estourava o limite de oito segundos e voltava para `unlocked`, deixando os botões físicos livres.
+Mesas com regulagem elétrica como a Slikdesk High costumam trazer uma trava de teclado acionada segurando o botão `M`. Nas nossas duas Slikdesk High do escritório, equipadas com controladora CT08-JS, automatizar essa trava original pelo barramento falhava na prática: ao acionar o bloqueio, o firmware emulava `M` esperando a confirmação no visor, estourava o limite de oito segundos e voltava para `unlocked`, deixando os botões físicos livres.
 
 Coloquei uma ESP32 DevKit de 38 pinos em série entre o teclado físico e a controladora do motor. A placa intercepta os quadros UART dos dois lados, mantém uma trava virtual salva na flash que continua ativa mesmo sem rede e preserva o controle de altura e memórias pelo Home Assistant. O firmware, os testes em C++17 e os arquivos da case impressa em 3D estão no repositório [standing-desk-esphome](https://github.com/eduardobittencourt/standing-desk-esphome).
 
@@ -132,7 +134,7 @@ A peça imprime em PLA ou PETG com camada de 0,2 mm e sem suportes, já que as p
 
 ## Home Assistant, botão Zigbee e segunda mesa
 
-A configuração de referência em `firmware/examples/standing-desk.yaml` expõe estas entidades nativas pelo ESPHome sob o `friendly_name` escolhido:
+O pacote compartilhado em `firmware/packages/standing-desk.yaml` (importado por `firmware/examples/standing-desk.yaml`) expõe estas entidades nativas pelo ESPHome sob o `friendly_name` escolhido:
 
 | Plataforma | Nome | Comportamento |
 | --- | --- | --- |
@@ -149,4 +151,4 @@ A configuração de referência em `firmware/examples/standing-desk.yaml` expõe
 
 No uso cotidiano, um botão de cenas Zigbee colado embaixo da mesa controla as posições principais via Zigbee2MQTT. Um clique simples alterna entre em pé e sentado: se a posição do cover estiver abaixo de 40,5%, pede 61% (102 cm); caso contrário, desce para 20% (75,2 cm). O clique longo move para uma altura intermediária de 27% (79,8 cm). Antes de enviar o comando, a automação verifica se o cover está disponível e com posição numérica válida.
 
-Levar o mesmo conjunto para a segunda mesa do escritório não exigiu nenhuma mudança nos sete cabeçalhos C++. Bastou duplicar o YAML em ESPHome 2026.11.1 e trocar o bloco `substitutions` (`device_name`, `friendly_name` e uma chave `lock_pref_key` de 32 bits diferente da padrão `"0x4445534B"`) para que cada placa grave o estado da própria trava na flash de forma independente.
+Levar o mesmo conjunto para a segunda Slikdesk High do escritório não exigiu nenhuma mudança nos sete cabeçalhos C++ nem duplicação do firmware em YAML. Toda a lógica da ponte, os hooks de segurança de `wifi` e `api`, o hook de `ota` (`id: desk_ota`) e os includes relativos `../components/*.h` ficam no pacote reutilizável `firmware/packages/standing-desk.yaml`, sem guardar credenciais. O arquivo de cada mesa (seguindo `firmware/examples/standing-desk.yaml`, rodando em ESPHome 2026.11.1) importa esse pacote via `!include ../packages/standing-desk.yaml` e define apenas um `esphome.name` único, um `friendly_name` distinto, `esp32.board`, `logger`, as credenciais de `wifi` e `api` (mescladas por chave com o pacote), a entrada `ota` estendendo apenas o hook do pacote com `- id: !extend desk_ota` e uma chave `lock_pref_key` de 32 bits separada da padrão `"0x4445534B"` (mantida igual em migrações para preservar o estado gravado na flash). Para usar o firmware a partir de outro diretório ESPHome, basta trocar o `!include` local por `github://eduardobittencourt/standing-desk-esphome/firmware/packages/standing-desk.yaml@<commit-or-tag>`, puxando o pacote e os sete cabeçalhos da mesma revisão.
