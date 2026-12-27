@@ -34,7 +34,7 @@ updates:
     note: "Publicada a versão 0.1.0 com a ponte local MagicP2P para RTSP e o relay FFmpeg sob demanda em H.264/AAC."
 ---
 
-As babás eletrônicas Motorola Nursery baseadas na plataforma 5GenCare prendem vídeo ao vivo, ajustes e alertas dentro do aplicativo da fabricante. A câmera roda um servidor RTSP interno na porta `6667`, mas não expõe essa porta diretamente na rede. Trazer a câmera para o Home Assistant exigiu fazer engenharia reversa do túnel MagicP2P local, buscar as credenciais pelo fluxo de código por e-mail da fabricante sem obrigar ninguém a capturar pacotes ou rodar proxy no celular e converter o áudio PCMA da câmera para AAC, permitindo reprodução nativa em HLS com som.
+As babás eletrônicas Motorola Nursery baseadas na plataforma 5GenCare, como a VM65 Connect (`VM65CONNECT`), a PIP1610 HD Connect (`PIP1610HDCONNECT`) e a VM85 Connect (`VM85CONNECT`), prendem vídeo ao vivo, ajustes e alertas dentro do aplicativo da fabricante. A câmera roda um servidor RTSP interno na porta `6667`, mas não expõe essa porta diretamente na rede. Trazer a câmera para o Home Assistant exigiu fazer engenharia reversa do túnel MagicP2P local, buscar as credenciais pelo fluxo de código por e-mail da fabricante sem obrigar ninguém a capturar pacotes ou rodar proxy no celular e converter o áudio PCMA da câmera para AAC, permitindo reprodução nativa em HLS com som.
 
 O resultado é o [motorola-nursery-ha](https://github.com/eduardobittencourt/motorola-nursery-ha), uma integração disponível no catálogo padrão do HACS (`v0.8.2`), voltada para Home Assistant `2026.9.3` ou superior com FFmpeg e `pynacl>=1.6.2`. Vídeo ao vivo e snapshots trafegam sempre pela rede local na porta TCP `77`. Telemetria, controles sob allowlist, canções de ninar e alertas de movimento e som usam canais TLS validados da fabricante por padrão e podem ser desviados para a rede local no modo experimental via FePe V3 (`F3`) na porta TCP `2278`.
 
@@ -55,7 +55,7 @@ Ao descarregar a integração, o Home Assistant cancela tarefas pendentes, liste
 
 ## Engenharia reversa dos protocolos 5GenCare
 
-Grande parte do desenho da integração nasceu de sondagens iterativas em uma `VM65CONNECT` física (hardware `V1.2.03`, firmware `V1.6.37`), cruzando casos de borda com o comportamento LAN nativo do cliente Android `2.2.18` e validando os ajustes depois em `VM85CONNECT` e `PIP1610HDCONNECT`. Nenhum APK, binário da fabricante ou captura bruta vai para o repositório; cada camada de protocolo é uma implementação independente em Python coberta por vetores sintéticos.
+Grande parte do desenho da integração nasceu de sondagens iterativas em uma Motorola Nursery VM65 Connect física (`VM65CONNECT`, hardware `V1.2.03`, firmware `V1.6.37`), cruzando casos de borda com o comportamento LAN nativo do cliente Android `2.2.18` e validando os ajustes depois em uma VM85 Connect (`VM85CONNECT`) e em uma PIP1610 HD Connect (`PIP1610HDCONNECT`). Nenhum APK, binário da fabricante ou captura bruta vai para o repositório; cada camada de protocolo é uma implementação independente em Python coberta por vetores sintéticos.
 
 ### Becos sem saída nas sondagens locais de telemetria
 

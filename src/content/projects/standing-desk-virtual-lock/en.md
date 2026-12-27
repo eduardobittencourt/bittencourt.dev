@@ -1,6 +1,6 @@
 ---
 title: "Standing desk virtual lock with ESPHome"
-summary: "Putting an ESP32 inline on a CT08-JS standing desk UART bus to lock the physical keypad in flash while keeping Home Assistant height control, complete with C++17 host tests and a solderless 3D-printed case."
+summary: "Putting an ESP32 inline on a CT08-JS standing desk UART bus (tested on Slikdesk High desks) to lock the physical keypad in flash while keeping Home Assistant height control, complete with C++17 host tests and a solderless 3D-printed case."
 publishedAt: 2026-11-22
 updatedAt: 2026-12-21
 status: "in-use"
@@ -25,7 +25,7 @@ updates:
     note: "Replaced native M-hold lock emulation with a flash-persisted virtual lock and host-side C++17 tests under ASan and UBSan."
 ---
 
-Motorized standing desks with CT08-JS controllers ship with a built-in keypad lock that turns on when you hold the `M` button. Automating that native lock from Home Assistant broke down in practice. My first firmware emulated holding `M` (up to 3.5 s per attempt) and waited for the controller display to confirm the three-dash lock screen (`---`). When I called `lock.lock` over the API, the lock entity switched to `locking`, hit its 8 s timeout without getting confirmation, and snapped back to `unlocked`, leaving the physical buttons live for curious hands.
+Motorized standing desks with CT08-JS controllers, like the Slikdesk High desks in our office, ship with a built-in keypad lock that turns on when you hold the `M` button. Automating that native lock from Home Assistant broke down in practice. My first firmware emulated holding `M` (up to 3.5 s per attempt) and waited for the controller display to confirm the three-dash lock screen (`---`). When I called `lock.lock` over the API, the lock entity switched to `locking`, hit its 8 s timeout without getting confirmation, and snapped back to `unlocked`, leaving the physical buttons live for curious hands.
 
 I put a 38-pin ESP32 DevKit inline between the physical keypad and the CT08-JS motor controller. The ESP32 intercepts the 9600-baud UART traffic on a 12 ms loop, stores a virtual keypad lock in flash, and lets Home Assistant keep moving the desk while the physical buttons do nothing. The firmware headers, ESPHome YAML, host tests, and 3D-printed enclosure files all live in [standing-desk-esphome](https://github.com/eduardobittencourt/standing-desk-esphome).
 
@@ -157,7 +157,7 @@ Mounted under the desk, a Zigbee scene button connected through Zigbee2MQTT driv
 
 ## Reusable ESPHome package and adding a second desk
 
-The shared desk logic, UART bridges, `wifi`/`api`/`ota` safety hooks (`id: desk_ota`), and relative `../components/*.h` includes live in `firmware/packages/standing-desk.yaml`, with no device identity or credentials inside. Expanding this setup to a second office desk requires zero C++ edits and no copied firmware YAML: each desk keeps a short device file like `firmware/examples/standing-desk.yaml` on ESPHome 2026.11.1:
+The shared desk logic, UART bridges, `wifi`/`api`/`ota` safety hooks (`id: desk_ota`), and relative `../components/*.h` includes live in `firmware/packages/standing-desk.yaml`, with no device identity or credentials inside. Expanding this setup to a second Slikdesk High in the office requires zero C++ edits and no copied firmware YAML: each desk keeps a short device file like `firmware/examples/standing-desk.yaml` on ESPHome 2026.11.1:
 
 ```yaml
 substitutions:

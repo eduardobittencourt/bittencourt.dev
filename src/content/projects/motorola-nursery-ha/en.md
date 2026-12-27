@@ -34,7 +34,7 @@ updates:
     note: "Released 0.1.0 with the local MagicP2P-to-RTSP bridge and on-demand H.264/AAC FFmpeg relay."
 ---
 
-Motorola Nursery baby monitors built on the 5GenCare platform lock live video, controls, and alerts inside the vendor app. The cameras run an internal RTSP service on port `6667`, but it is not exposed directly on the network. Reaching it from Home Assistant meant reverse-engineering the local MagicP2P tunnel, pulling credentials through the vendor's email-code flow instead of forcing packet captures or phone proxies, and transcoding the camera's PCMA audio so Home Assistant's native HLS player works with sound.
+Motorola Nursery baby monitors built on the 5GenCare platform, including the VM65 Connect (`VM65CONNECT`), PIP1610 HD Connect (`PIP1610HDCONNECT`), and VM85 Connect (`VM85CONNECT`), lock live video, controls, and alerts inside the vendor app. The cameras run an internal RTSP service on port `6667`, but it is not exposed directly on the network. Reaching it from Home Assistant meant reverse-engineering the local MagicP2P tunnel, pulling credentials through the vendor's email-code flow instead of forcing packet captures or phone proxies, and transcoding the camera's PCMA audio so Home Assistant's native HLS player works with sound.
 
 The result is [motorola-nursery-ha](https://github.com/eduardobittencourt/motorola-nursery-ha), a custom integration available in the default HACS catalog (`v0.8.2`). It targets Home Assistant `2026.9.3` or newer with FFmpeg and `pynacl>=1.6.2`. Live video and snapshots travel strictly over the LAN on TCP port `77`. Telemetry, allowlisted controls, lullabies, and real-time motion/sound detections default to certificate-verified vendor TLS channels and can optionally move onto the local network through an experimental FePe V3 (`F3`) listener on TCP port `2278`.
 
@@ -55,7 +55,7 @@ On entry unload, Home Assistant cancels entry-owned tasks, loopback listeners, r
 
 ## Reverse-engineering the 5GenCare protocols
 
-Most of the integration's design came out of iterative protocol probes on a physical `VM65CONNECT` (hardware `V1.2.03`, firmware `V1.6.37`), cross-checking edge cases against the Android `2.2.18` native LAN behavior and later confirming fixes on `VM85CONNECT` and `PIP1610HDCONNECT`. No vendor binaries, APKs, or raw captures live in the repository; every protocol layer is an independent Python implementation backed by synthetic test vectors.
+Most of the integration's design came out of iterative protocol probes on a physical Motorola Nursery VM65 Connect (`VM65CONNECT`, hardware `V1.2.03`, firmware `V1.6.37`), cross-checking edge cases against the Android `2.2.18` native LAN behavior and later confirming fixes on a VM85 Connect (`VM85CONNECT`) and a PIP1610 HD Connect (`PIP1610HDCONNECT`). No vendor binaries, APKs, or raw captures live in the repository; every protocol layer is an independent Python implementation backed by synthetic test vectors.
 
 ### Dead ends on local telemetry probes
 
