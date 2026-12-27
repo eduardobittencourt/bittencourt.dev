@@ -157,7 +157,7 @@ Mounted under the desk, a Zigbee scene button connected through Zigbee2MQTT driv
 
 ## Reusable ESPHome package and adding a second desk
 
-The shared desk logic, UART bridges, `wifi`/`api`/`ota` safety hooks (`id: desk_ota`), and relative `../components/*.h` includes live in `firmware/packages/standing-desk.yaml`, with no device identity or credentials inside. Expanding this setup to a second Slikdesk High in the office requires zero C++ edits and no copied firmware YAML: each desk keeps a short device file like `firmware/examples/standing-desk.yaml` on ESPHome 2026.11.1:
+The shared desk logic, UART bridges, `wifi` and `api` safety hooks, the `ota` hook (`id: desk_ota`), and relative `../components/*.h` includes live in `firmware/packages/standing-desk.yaml`, with no device identity or credentials inside. Expanding this setup to a second Slikdesk High in the office requires zero C++ edits and no copied firmware YAML: each desk keeps a short device file like `firmware/examples/standing-desk.yaml` on ESPHome 2026.11.1:
 
 ```yaml
 substitutions:
