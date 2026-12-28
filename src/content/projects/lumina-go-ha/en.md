@@ -26,7 +26,7 @@ updates:
 
 Budget Android smart projectors such as the Magcubic HY300 Pro (`H726 Standard`, Lumina Go `v3.0.0`) ship with a built-in web remote service called Lumina Go on TCP port `8899`. The web interface works on a phone, yet the projector has no native Home Assistant integration, hides current volume, Bluetooth, and playback state from its HTTP API, and cuts both Wi-Fi and Bluetooth completely when powered off.
 
-I built [lumina-go-ha](https://github.com/eduardobittencourt/lumina-go-ha) (`v0.2.1`, targeting Home Assistant `2025.3.0` or newer with zero extra PyPI dependencies in `manifest.json`) to control the projector completely locally. Core control and Zeroconf discovery use the projector's HTTP API on port `8899`, an optional pure-Python ADB-over-TLS (`STLS`) client adds ground-truth audio, Bluetooth, foreground app, and MediaSession now-playing telemetry without an external `adb-server` container, and Home Assistant's native `infrared` platform sends the NEC power signal when the projector is off.
+I built [lumina-go-ha](https://github.com/eduardobittencourt/lumina-go-ha) (`v0.2.1`, targeting Home Assistant `2025.3.0` or newer with zero extra PyPI dependencies in `manifest.json`) to control the projector completely locally. Core control and Zeroconf discovery use the projector's HTTP API on port `8899`, an optional pure-Python ADB-over-TLS (`STLS`) client adds ground-truth audio, Bluetooth, foreground app, and MediaSession now-playing telemetry without an external `adb-server` container, and Home Assistant's native `infrared` platform (introduced in Home Assistant `2026.4`; earlier versions back to `2025.3.0` must upgrade or use the fallback `power_on_entity`) sends the NEC power signal when the projector is off.
 
 ## Architecture and transport split
 
@@ -50,14 +50,14 @@ I built [lumina-go-ha](https://github.com/eduardobittencourt/lumina-go-ha) (`v0.
 | Endpoint | Method | Validation and usage |
 | --- | --- | --- |
 | `/api/v1/device` | `GET` | Reads `name`, `model`, `model_label`, `version`, `ip`, `ble_connections`, `capabilities`, and advertised `commands` |
-| `/api/v1/command` | `POST` | Sends uppercase commands matching `^[A-Z0-9_]{1,64}$` with optional `long_press: true`; checked against advertised commands and `BLOCKED_COMMANDS` |
+| `/api/v1/command` | `POST` | Sends uppercase commands matching `^[A-Z0-9_]{1,64}$` with optional `long_press: true`; always checked against `BLOCKED_COMMANDS`, and checked against advertised `commands` when that cached list is non-empty |
 | `/api/v1/setting` | `POST` | Sets bounded integers (`volume_percent`, `brightness_percent`, `digital_zoom` 0 to 100; `sleep_timer` 0 to 240; mode enums 0 to 10); rejects booleans |
 | `/api/v1/toggle` | `POST` | Sets allowlisted boolean toggles (`bluetooth`, `button_sound`, `auto_keystone`, `auto_focus`, `auto_four_corner`, `screen_recognition`, `intelligent_obstacle`, `auto_timezone`, `hdmi_cec`); excludes `wifi` |
 | `/api/v1/launch` | `POST` | Opens 30 allowlisted built-in targets, 14 exposed as default `media_player` sources |
 | `/api/v1/text` | `POST` | Types up to 255 characters into the currently focused field on screen |
 | `/api/v1/mouse` | `POST` | Supports allowlisted pointer actions (`move`, `click`, `right_click`, `scroll`, `hscroll`, `down`, `up`) in `LuminaGoClient` |
 
-Every command sent through `/api/v1/command` passes two safety checks in `api.py` before leaving Home Assistant. First, `BLOCKED_COMMANDS` rejects 11 destructive or factory commands regardless of what the projector advertises: `FACTORY_RESET`, `FACTORY_TEST`, `CLR_DATA`, `STRESS_TEST`, `PIC_TEST`, `PIC_WHITE`, `PIC_BLACK`, `PIC_CLEAR`, `PIC_LIGHT`, `CALIBRATION`, and `BRC_PAIR`. Second, when the coordinator has a cached `/api/v1/device` payload, it rejects commands outside the projector's advertised list. On the toggle endpoint, `wifi` stays omitted from `ALLOWED_TOGGLES` so an automation cannot sever LAN access.
+Every command sent through `/api/v1/command` goes through `api.py` validation before leaving Home Assistant. Unconditionally, `BLOCKED_COMMANDS` rejects 11 destructive or factory commands regardless of what the projector advertises: `FACTORY_RESET`, `FACTORY_TEST`, `CLR_DATA`, `STRESS_TEST`, `PIC_TEST`, `PIC_WHITE`, `PIC_BLACK`, `PIC_CLEAR`, `PIC_LIGHT`, `CALIBRATION`, and `BRC_PAIR`. Second, when the cached `/api/v1/device` payload includes a non-empty `commands` list, `api.py` rejects commands outside that advertised list (if `commands` is missing or empty, well-formed commands outside `BLOCKED_COMMANDS` are still sent). On the toggle endpoint, `wifi` stays omitted from `ALLOWED_TOGGLES` so an automation cannot sever LAN access.
 
 The `remote` entity maps `remote.send_command` options straight onto `/api/v1/command`, translating any positive `hold_secs` into `long_press: true` and spacing sequences with `delay_secs` (default `0.35` s) and `num_repeats`.
 
@@ -79,9 +79,9 @@ To avoid running a separate `adb-server` container or Home Assistant add-on just
 Each ADB poll opens a short-lived TCP connection to the configured ADB port (default `5555`, 5 s timeout) guarded by an `asyncio.Lock`:
 
 1. The client sends the 24-byte-header `A_CNXN` banner (`host::features=shell_v2,cmd,stat_v2`).
-2. When `adbd` replies with `A_STLS`, the client echoes `A_STLS` (`0x01000000`) and upgrades the socket in place with `writer.start_tls` at `TLSVersion.TLSv1_3`.
+2. When `adbd` replies with `A_STLS`, the client echoes `A_STLS` (`0x01000000`), upgrades the socket in place with `writer.start_tls` at `TLSVersion.TLSv1_3`, and waits for the encrypted `A_CNXN` reply.
 3. `_build_ssl_context_sync` runs in `asyncio.to_thread`, generating a self-signed X.509 client certificate from the paired RSA private key PEM stored in Options, loading it via temporary `0o600` files that are unlinked immediately in a `finally` block. If the device asks for legacy `A_AUTH` or closes the TLS handshake, the client raises `AdbTlsAuthError`.
-4. After `A_CNXN` completes over TLS, the client opens one `shell:` stream (`A_OPEN`, `A_WRTE`, `A_OKAY`, `A_CLSE`) to fetch all telemetry in a single round trip.
+4. After `A_CNXN` is accepted, the client opens one `shell:` stream (`A_OPEN`, `A_WRTE`, `A_OKAY`, `A_CLSE`) to fetch all telemetry in a single round trip. In `v0.2.1`, TLS encrypts the shell stream only when `adbd` negotiates `A_STLS`; if a daemon replies directly with `A_CNXN` without `A_STLS`, `writer.start_tls` is skipped and the shell stream runs over the plaintext TCP connection.
 
 ```sh title="Single batched shell command executed by AdbTlsClient.async_poll_state"
 echo __VOL__; dumpsys audio | grep -A 8 '^- STREAM_MUSIC:';
@@ -113,7 +113,7 @@ After sideloading the APK and granting `WRITE_SECURE_SETTINGS` once over ADB, `B
 
 Once the 15-second shutdown countdown finishes on an H726 / HY300 Pro projector, the unit powers down its Wi-Fi and BLE radios completely. No Wake-on-LAN packet or HTTP request can wake it.
 
-To avoid custom IR scripts or raw Broadlink Base64 strings, `manifest.json` declares `after_dependencies: ["infrared"]` and the options flow provides a native `EntitySelector` filtered to `domain="infrared"` and `device_class="emitter"`. When you pick any Home Assistant infrared emitter (such as an ESPHome IR blaster exposed on the `infrared` platform), `LuminaGoCoordinator._async_send_infrared_power` builds an `infrared_protocols.commands.nec.NECCommand` at `38000` Hz and sends it through `infrared.async_send_command`.
+To avoid custom IR scripts or raw Broadlink Base64 strings on Home Assistant `2026.4` or newer, `manifest.json` declares `after_dependencies: ["infrared"]` and the options flow provides a native `EntitySelector` filtered to `domain="infrared"` and `device_class="emitter"`. When you pick any Home Assistant infrared emitter (such as an ESPHome IR blaster exposed on the `infrared` platform), `LuminaGoCoordinator._async_send_infrared_power` builds an `infrared_protocols.commands.nec.NECCommand` at `38000` Hz and sends it through `infrared.async_send_command`. On older Home Assistant releases (back to the `2025.3.0` minimum), native `infrared` emitters are unavailable, so operators either upgrade to `2026.4+` or configure the fallback entity below.
 
 The default power code is verified on Magcubic HY300 Pro (`H726`) hardware: standard NEC `0x00FF14EB`, entered as address `0x00` and command `0x14`. Both fields accept decimal or `0x`-prefixed hex in Options (`0` to `0xFFFF` for address, `0` to `0xFF` for command) for other Lumina Go models. For setups without a native `infrared` emitter entity, Options also accepts a fallback `power_on_entity` (`script`, `button`, `switch`, or `input_button`). `MediaPlayerEntityFeature.TURN_ON` is advertised only when an IR emitter or fallback entity is configured, and `async_power_on` ignores duplicate calls while the projector is already online or booting.
 

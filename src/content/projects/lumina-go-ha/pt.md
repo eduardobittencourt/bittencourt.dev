@@ -26,7 +26,7 @@ updates:
 
 Projetores Android acessíveis como o Magcubic HY300 Pro (`H726 Standard`, firmware Lumina Go `v3.0.0`) trazem um controle remoto web local chamado Lumina Go na porta TCP `8899`. Ele funciona no navegador do celular, mas o projetor não tem integração nativa com o Home Assistant, omite volume atual, Bluetooth e estado de reprodução na API HTTP e desliga completamente Wi-Fi e Bluetooth quando entra em standby.
 
-Criei o [lumina-go-ha](https://github.com/eduardobittencourt/lumina-go-ha) (`v0.2.1`, voltado para Home Assistant `2025.3.0` ou superior sem dependências PyPI extras no `manifest.json`) para controlar o projetor de forma totalmente local. O controle principal e a descoberta Zeroconf falam com a API HTTP na porta `8899`, um cliente ADB-over-TLS (`STLS`) opcional em Python puro traz telemetria real de áudio, Bluetooth, app ativo e metadados de `MediaSession` sem depender de um container `adb-server` externo, e a plataforma `infrared` nativa do Home Assistant envia o sinal NEC de energia quando o projetor está desligado.
+Criei o [lumina-go-ha](https://github.com/eduardobittencourt/lumina-go-ha) (`v0.2.1`, voltado para Home Assistant `2025.3.0` ou superior sem dependências PyPI extras no `manifest.json`) para controlar o projetor de forma totalmente local. O controle principal e a descoberta Zeroconf falam com a API HTTP na porta `8899`, um cliente ADB-over-TLS (`STLS`) opcional em Python puro traz telemetria real de áudio, Bluetooth, app ativo e metadados de `MediaSession` sem depender de um container `adb-server` externo, e a plataforma `infrared` nativa do Home Assistant (introduzida no Home Assistant `2026.4`; instalações anteriores até `2025.3.0` precisam atualizar ou usar a entidade alternativa `power_on_entity`) envia o sinal NEC de energia quando o projetor está desligado.
 
 ## Arquitetura e divisão de transportes
 
@@ -50,14 +50,14 @@ O `LuminaGoClient` consulta `http://<host>:8899/api/v1` com timeout de 5 s (`HTT
 | Endpoint | Método | Validação e uso |
 | --- | --- | --- |
 | `/api/v1/device` | `GET` | Lê `name`, `model`, `model_label`, `version`, `ip`, `ble_connections`, `capabilities` e a lista de `commands` anunciados |
-| `/api/v1/command` | `POST` | Envia comandos em maiúsculas no padrão `^[A-Z0-9_]{1,64}$` com `long_press: true` opcional; validado contra os comandos anunciados e `BLOCKED_COMMANDS` |
+| `/api/v1/command` | `POST` | Envia comandos em maiúsculas no padrão `^[A-Z0-9_]{1,64}$` com `long_press: true` opcional; sempre bloqueado contra `BLOCKED_COMMANDS` e validado contra `commands` anunciados quando essa lista em cache não está vazia |
 | `/api/v1/setting` | `POST` | Grava inteiros com faixa limitada (`volume_percent`, `brightness_percent`, `digital_zoom` de 0 a 100; `sleep_timer` de 0 a 240; enums de modo de 0 a 10); rejeita booleanos |
 | `/api/v1/toggle` | `POST` | Alterna opções booleanas sob allowlist (`bluetooth`, `button_sound`, `auto_keystone`, `auto_focus`, `auto_four_corner`, `screen_recognition`, `intelligent_obstacle`, `auto_timezone`, `hdmi_cec`); exclui `wifi` |
 | `/api/v1/launch` | `POST` | Abre 30 alvos nativos liberados na allowlist, sendo 14 expostos como fontes padrão do `media_player` |
 | `/api/v1/text` | `POST` | Digita até 255 caracteres direto no campo em foco na tela do projetor |
 | `/api/v1/mouse` | `POST` | Suporta ações de ponteiro liberadas (`move`, `click`, `right_click`, `scroll`, `hscroll`, `down`, `up`) no `LuminaGoClient` |
 
-Todo comando destinado a `/api/v1/command` passa por duas travas em `api.py` antes de sair do Home Assistant. Primeiro, `BLOCKED_COMMANDS` bloqueia 11 comandos destrutivos ou de fábrica independentemente do que o projetor anunciar: `FACTORY_RESET`, `FACTORY_TEST`, `CLR_DATA`, `STRESS_TEST`, `PIC_TEST`, `PIC_WHITE`, `PIC_BLACK`, `PIC_CLEAR`, `PIC_LIGHT`, `CALIBRATION` e `BRC_PAIR`. Depois, quando o coordenador já tem o retorno em cache de `/api/v1/device`, comandos fora da lista anunciada pelo aparelho também são recusados. No endpoint de toggles, `wifi` fica de fora de `ALLOWED_TOGGLES` para impedir que uma automação derrube o próprio acesso na rede local.
+Todo comando destinado a `/api/v1/command` passa pela validação de `api.py` antes de sair do Home Assistant. De forma incondicional, `BLOCKED_COMMANDS` bloqueia 11 comandos destrutivos ou de fábrica independentemente do que o projetor anunciar: `FACTORY_RESET`, `FACTORY_TEST`, `CLR_DATA`, `STRESS_TEST`, `PIC_TEST`, `PIC_WHITE`, `PIC_BLACK`, `PIC_CLEAR`, `PIC_LIGHT`, `CALIBRATION` e `BRC_PAIR`. Além disso, quando o payload em cache de `/api/v1/device` inclui uma lista `commands` não vazia, `api.py` recusa comandos fora dessa lista anunciada (se `commands` estiver ausente ou vazia, comandos bem-formados fora de `BLOCKED_COMMANDS` ainda são enviados). No endpoint de toggles, `wifi` fica de fora de `ALLOWED_TOGGLES` para impedir que uma automação derrube o próprio acesso na rede local.
 
 A entidade `remote` traduz as opções de `remote.send_command` diretamente para `/api/v1/command`, convertendo qualquer `hold_secs` positivo em `long_press: true` e espaçando sequências com `delay_secs` (padrão de `0,35` s) e `num_repeats`.
 
@@ -79,9 +79,9 @@ Para dispensar um container `adb-server` ou um add-on só para ler poucas linhas
 Cada coleta abre uma conexão TCP curta na porta ADB configurada (padrão `5555`, timeout de 5 s), serializada por um `asyncio.Lock`:
 
 1. O cliente envia o banner `A_CNXN` com cabeçalho de 24 bytes (`host::features=shell_v2,cmd,stat_v2`).
-2. Quando o `adbd` responde com `A_STLS`, o cliente devolve `A_STLS` (`0x01000000`) e promove o socket no lugar com `writer.start_tls` exigindo `TLSVersion.TLSv1_3`.
+2. Quando o `adbd` responde com `A_STLS`, o cliente devolve `A_STLS` (`0x01000000`), promove o socket no lugar com `writer.start_tls` exigindo `TLSVersion.TLSv1_3` e aguarda o `A_CNXN` cifrado.
 3. `_build_ssl_context_sync` roda via `asyncio.to_thread`, gera um certificado cliente X.509 autoassinado a partir da chave privada RSA pareada salva nas opções em formato PEM e carrega o par por arquivos temporários com permissão `0o600`, apagados imediatamente no bloco `finally`. Se o aparelho pedir `A_AUTH` legado ou fechar o handshake TLS, o cliente levanta `AdbTlsAuthError`.
-4. Concluído o `A_CNXN` sob TLS, o cliente abre um único stream `shell:` (`A_OPEN`, `A_WRTE`, `A_OKAY`, `A_CLSE`) e coleta toda a telemetria de uma vez.
+4. Assim que o `A_CNXN` é aceito, o cliente abre um único stream `shell:` (`A_OPEN`, `A_WRTE`, `A_OKAY`, `A_CLSE`) e coleta toda a telemetria de uma vez. Na `v0.2.1`, o stream de shell só trafega sob TLS quando o `adbd` negocia `A_STLS`; se o daemon responder diretamente com `A_CNXN` sem `A_STLS`, o `writer.start_tls` é pulado e o stream `shell:` roda sobre a conexão TCP em texto claro.
 
 ```sh title="Comando único em lote executado por AdbTlsClient.async_poll_state"
 echo __VOL__; dumpsys audio | grep -A 8 '^- STREAM_MUSIC:';
@@ -113,7 +113,7 @@ Depois de instalar o APK e conceder `WRITE_SECURE_SETTINGS` uma única vez por A
 
 Quando os 15 segundos da contagem de desligamento terminam no H726 / HY300 Pro, os rádios Wi-Fi e BLE ficam completamente cortados. Nenhum pacote Wake-on-LAN ou chamada HTTP acorda o aparelho.
 
-Para dispensar scripts manuais de infravermelho ou códigos Base64 colados em automações, o `manifest.json` declara `after_dependencies: ["infrared"]` e a tela de opções exibe um `EntitySelector` filtrado para `domain="infrared"` e `device_class="emitter"`. Escolhendo qualquer emissor infravermelho nativo do Home Assistant (como um emissor ESPHome exposto na plataforma `infrared`), o método `_async_send_infrared_power` monta um `infrared_protocols.commands.nec.NECCommand` em `38000` Hz e dispara o pulso via `infrared.async_send_command`.
+Para dispensar scripts manuais de infravermelho ou códigos Base64 colados em automações no Home Assistant `2026.4` ou superior, o `manifest.json` declara `after_dependencies: ["infrared"]` e a tela de opções exibe um `EntitySelector` filtrado para `domain="infrared"` e `device_class="emitter"`. Escolhendo qualquer emissor infravermelho nativo do Home Assistant (como um emissor ESPHome exposto na plataforma `infrared`), o método `_async_send_infrared_power` monta um `infrared_protocols.commands.nec.NECCommand` em `38000` Hz e dispara o pulso via `infrared.async_send_command`. Em versões anteriores do Home Assistant (até o mínimo `2025.3.0`), emissores `infrared` nativos não existem, sendo necessário atualizar para `2026.4+` ou configurar a entidade alternativa abaixo.
 
 O código padrão foi verificado em hardware no Magcubic HY300 Pro (`H726`): NEC padrão `0x00FF14EB`, configurado como endereço `0x00` e comando `0x14`. Os dois campos aceitam valores decimais ou hexadecimais com prefixo `0x` nas opções (`0` a `0xFFFF` para endereço, `0` a `0xFF` para comando) para cobrir outros modelos Lumina Go. Quem não tiver uma entidade `infrared` nativa pode indicar uma entidade alternativa em `power_on_entity` (`script`, `button`, `switch` ou `input_button`). O recurso `MediaPlayerEntityFeature.TURN_ON` só aparece quando o emissor IR ou a entidade alternativa está configurada, e `async_power_on` ignora acionamentos repetidos enquanto o projetor já estiver ligado ou no meio do boot.
 
