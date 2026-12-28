@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 356" role="img" aria-label="Architecture of the Tuya Camera Home Assistant integration showing protocol 3.3 and 3.4 LAN signaling on TCP 6668, UDP AES/KCP media, Tuya cloud login and MQTT/aiortc wake signaling, and parallel direct RTSP WebRTC and FFmpeg AAC relay playback paths">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #ffffff; stroke: #111111; stroke-width: 1.25; }
+    .box-subtle { fill: #f6f6f6; stroke: #111111; stroke-width: 1.25; }
+    .line { stroke: #111111; stroke-width: 1.25; fill: none; }
+    .dashed { stroke: #666666; stroke-width: 1.1; stroke-dasharray: 4 3; fill: none; }
+    .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 600; fill: #111111; }
+    .sub { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #555555; }
+    .arrow { fill: #111111; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f0f0f; }
+      .box { fill: #0f0f0f; stroke: #ededed; }
+      .box-subtle { fill: #181818; stroke: #ededed; }
+      .line { stroke: #ededed; }
+      .dashed { stroke: #8a8a8a; }
+      .title { fill: #ededed; }
+      .sub { fill: #a3a3a3; }
+      .arrow { fill: #ededed; }
+    }
+  </style>
+
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 8 5 L 1 8 z" class="arrow" />
+    </marker>
+  </defs>
+
+  <rect width="680" height="356" class="bg" />
+
+  <!-- Left: Tuya Camera -->
+  <rect x="12" y="18" width="142" height="286" rx="3" class="box" />
+  <text x="83" y="42" text-anchor="middle" class="title">Tuya Camera</text>
+  <text x="83" y="58" text-anchor="middle" class="sub">Proto 3.3 / 3.4</text>
+
+  <text x="83" y="88" text-anchor="middle" class="sub">TCP 6668 signaling</text>
+  <text x="83" y="102" text-anchor="middle" class="sub">3.4 persistent link</text>
+  <text x="83" y="116" text-anchor="middle" class="sub">3.3 / batt on-demand</text>
+
+  <text x="83" y="148" text-anchor="middle" class="sub">UDP AES/KCP media</text>
+  <text x="83" y="162" text-anchor="middle" class="sub">HMAC-SHA1 · H.264</text>
+  <text x="83" y="176" text-anchor="middle" class="sub">PCMU / PCMA / L16</text>
+
+  <text x="83" y="226" text-anchor="middle" class="sub">Cloud wake &amp; media</text>
+  <text x="83" y="240" text-anchor="middle" class="sub">MQTT m/w wake</text>
+  <text x="83" y="254" text-anchor="middle" class="sub">H.264 RTP / H.265</text>
+  <text x="83" y="268" text-anchor="middle" class="sub">fmp4Stream channel</text>
+
+  <!-- Center: Home Assistant -->
+  <rect x="246" y="18" width="222" height="286" rx="3" class="box-subtle" />
+  <text x="357" y="40" text-anchor="middle" class="title">Home Assistant (tuya_camera)</text>
+
+  <!-- Inner box 1: MediaRuntime & LAN -->
+  <rect x="256" y="52" width="192" height="86" rx="3" class="box" />
+  <text x="352" y="71" text-anchor="middle" class="title">MediaRuntime &amp; LAN</text>
+  <text x="352" y="88" text-anchor="middle" class="sub">LanSignaling · KCP · SPS 3.1</text>
+  <text x="352" y="103" text-anchor="middle" class="sub">MediaSource · 7 HA platforms</text>
+  <text x="352" y="118" text-anchor="middle" class="sub">shared DP controls &amp; TinyTuya</text>
+
+  <!-- Inner box 2: Direct RTSP (WebRTC) -->
+  <rect x="256" y="152" width="192" height="64" rx="3" class="box" />
+  <text x="352" y="170" text-anchor="middle" class="title">Direct RTSP (127.0.0.1)</text>
+  <text x="352" y="186" text-anchor="middle" class="sub">persistent LAN · H.264 + G.711</text>
+  <text x="352" y="201" text-anchor="middle" class="sub">PCMU/PCMA 8 kHz → WebRTC</text>
+
+  <!-- Inner box 3: FFmpeg AAC Relay -->
+  <rect x="256" y="228" width="192" height="66" rx="3" class="box" />
+  <text x="352" y="246" text-anchor="middle" class="title">FFmpeg AAC Relay</text>
+  <text x="352" y="262" text-anchor="middle" class="sub">internal RTSP → HTTP MPEG-TS</text>
+  <text x="352" y="277" text-anchor="middle" class="sub">H.264 copy / H.265→720p · AAC</text>
+
+  <!-- Internal split arrows from MediaRuntime to Direct RTSP and FFmpeg Relay -->
+  <line x1="352" y1="138" x2="352" y2="150" class="line" marker-end="url(#ah)" />
+  <path d="M 448 118 L 459 118 L 459 261 L 450 261" class="line" marker-end="url(#ah)" />
+
+  <!-- Right: Tuya Cloud -->
+  <rect x="546" y="18" width="122" height="286" rx="3" class="box" />
+  <text x="607" y="42" text-anchor="middle" class="title">Tuya Cloud</text>
+  <text x="607" y="58" text-anchor="middle" class="sub">Mobile API + MQTT</text>
+
+  <text x="607" y="92" text-anchor="middle" class="sub">tuya-mobile auth</text>
+  <text x="607" y="107" text-anchor="middle" class="sub">devices · keys</text>
+  <text x="607" y="122" text-anchor="middle" class="sub">DP schemas</text>
+
+  <text x="607" y="188" text-anchor="middle" class="sub">TLS 8883 MQTT</text>
+  <text x="607" y="203" text-anchor="middle" class="sub">battery wake</text>
+  <text x="607" y="218" text-anchor="middle" class="sub">WebRTC / aiortc</text>
+  <text x="607" y="233" text-anchor="middle" class="sub">STUN / TURN</text>
+
+  <!-- Camera <-> HA TCP 6668 signaling arrow -->
+  <line x1="154" y1="86" x2="254" y2="86" class="line" marker-start="url(#ah)" marker-end="url(#ah)" />
+  <text x="204" y="70" text-anchor="middle" class="sub">TCP 6668</text>
+  <text x="204" y="81" text-anchor="middle" class="sub">LAN signal</text>
+  <text x="204" y="99" text-anchor="middle" class="sub">DPs · offer</text>
+
+  <!-- Camera <-> HA UDP AES/KCP media arrow -->
+  <line x1="154" y1="130" x2="254" y2="130" class="line" marker-start="url(#ah)" marker-end="url(#ah)" />
+  <text x="204" y="119" text-anchor="middle" class="sub">UDP AES/KCP</text>
+  <text x="204" y="143" text-anchor="middle" class="sub">HMAC-SHA1</text>
+
+  <!-- HA <-> Cloud HTTPS API arrow -->
+  <line x1="468" y1="98" x2="544" y2="98" class="dashed" marker-start="url(#ah)" marker-end="url(#ah)" />
+  <text x="506" y="82" text-anchor="middle" class="sub">HTTPS API</text>
+  <text x="506" y="93" text-anchor="middle" class="sub">setup/keys</text>
+
+  <!-- HA <-> Cloud MQTT wake & WebRTC arrow -->
+  <line x1="468" y1="204" x2="544" y2="204" class="dashed" marker-start="url(#ah)" marker-end="url(#ah)" />
+  <text x="506" y="188" text-anchor="middle" class="sub">TLS 8883</text>
+  <text x="506" y="199" text-anchor="middle" class="sub">MQTT wake</text>
+  <text x="506" y="218" text-anchor="middle" class="sub">&amp; aiortc</text>
+
+  <!-- Footer notes -->
+  <text x="234" y="326" text-anchor="middle" class="sub">Direct WebRTC and AAC relay share one camera session;</text>
+  <text x="234" y="341" text-anchor="middle" class="sub">HLS, recordings, and snapshots always use the AAC relay</text>
+  <text x="568" y="326" text-anchor="middle" class="sub">No cloud fallback for LAN DPs;</text>
+  <text x="568" y="341" text-anchor="middle" class="sub">cloud handles login and wake</text>
+</svg>
