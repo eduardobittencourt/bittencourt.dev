@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 272" width="680" height="272" role="img" aria-labelledby="title desc">
+  <title id="title">Moes ZDL-SNM10-BK-MS · DP47 / DP10</title>
+  <desc id="desc">DP47, type 4, length 1, value 00 means UNLOCK. DP10, type 2, length 4, value 00 00 00 2C means 44% battery.</desc>
+  <style>
+    text { font: 17px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #111; }
+    .label { font-size: 15px; fill: #555; }
+    .result { font-weight: 600; }
+    .bg { fill: #fff; }
+    .value { fill: #eee; }
+    .frame { fill: none; stroke: #111; stroke-width: 1.2; }
+    .divider { stroke: #bbb; }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #ededed; }
+      .label { fill: #bbb; }
+      .bg { fill: #0f0f0f; }
+      .value { fill: #292929; }
+      .frame { stroke: #ededed; }
+      .divider { stroke: #555; }
+    }
+  </style>
+  <rect class="bg" width="680" height="272"/>
+  <g text-anchor="middle">
+    <text class="label" x="56" y="29">dp</text>
+    <text class="label" x="120" y="29">type</text>
+    <text class="label" x="216" y="29">length</text>
+    <text class="label" x="312" y="29">value</text>
+  </g>
+  <path class="divider" d="M24 44H656M24 153H656"/>
+  <text x="24" y="74">commandReport</text>
+  <text class="result" x="656" y="74" text-anchor="end">state = UNLOCK</text>
+  <rect class="value" x="280" y="90" width="64" height="42"/>
+  <path class="frame" d="M24 90H344V132H24Z M88 90V132 M152 90V132 M280 90V132"/>
+  <g text-anchor="middle">
+    <text x="56" y="117">2F</text>
+    <text x="120" y="117">04</text>
+    <text x="216" y="117">00 01</text>
+    <text class="result" x="312" y="117">00</text>
+  </g>
+  <text x="24" y="183">commandLogReport</text>
+  <text class="result" x="656" y="183" text-anchor="end">battery = 44%</text>
+  <rect class="value" x="280" y="199" width="256" height="42"/>
+  <path class="frame" d="M24 199H536V241H24Z M88 199V241 M152 199V241 M280 199V241"/>
+  <g text-anchor="middle">
+    <text x="56" y="226">0A</text>
+    <text x="120" y="226">02</text>
+    <text x="216" y="226">00 04</text>
+    <text class="result" x="408" y="226">00 00 00 2C</text>
+  </g>
+</svg>
